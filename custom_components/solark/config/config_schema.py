@@ -3,8 +3,10 @@
 from typing import TYPE_CHECKING, Final
 
 import voluptuous as vol
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_NAME, CONF_SCAN_INTERVAL
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -16,9 +18,12 @@ from homeassistant.helpers.selector import (
 )
 
 from ..const import (
+    DEFAULT_MAX_REGISTERS_PER_READ,
     MAX_DEVICE_ID,
+    MAX_MAX_REGISTERS_PER_READ,
     MAX_PORT_NUMBER,
     MIN_DEVICE_ID,
+    MIN_MAX_REGISTERS_PER_READ,
     MIN_PORT,
     MIN_SCAN_INTERVAL_SECONDS,
 )
@@ -33,13 +38,16 @@ CONF_TCP_PORT = "tcp_port"
 CONF_RTU_PORT = "rtu_port"
 CONF_DEVICE_ID = "device_id"
 CONF_MAX_STALE_DATA_AGE_SECONDS: Final = "max_stale_data_age_seconds"
+CONF_MAX_REGISTERS_PER_READ = "max_registers_per_read"
+CONF_OPTION_READ_TIME_OF_USE_REGISTERS = "read_time_of_use_registers"
+
 
 # ------------------------------------------------------------
 # Config schema
 # ------------------------------------------------------------
-
 class SolArkConfigSchema:
-    '''Class that defines the schema for the config and reconfig flows.'''
+    """Class that defines the schema for the config and reconfig flows."""
+
     config_data: "ConfigData"
 
     def __init__(self, config_data: "ConfigData"):
@@ -51,21 +59,17 @@ class SolArkConfigSchema:
     # ------------------------------------------------------------
 
     def get_user_schema(self, readonly_name: bool) -> vol.Schema:
-        '''Returns the common base config schema, including the connection type.'''
+        """Returns the common base config schema, including the connection type."""
         return vol.Schema(
             {
-                vol.Required(CONF_NAME, default=self.config_data.name): TextSelector(
-                    TextSelectorConfig(read_only=readonly_name)
+                vol.Required(CONF_NAME, default=self.config_data.name): TextSelector(TextSelectorConfig(read_only=readonly_name)),
+                vol.Required(CONF_SCAN_INTERVAL, default=self.config_data.scan_interval): vol.All(
+                    int, vol.Range(min=MIN_SCAN_INTERVAL_SECONDS)
                 ),
-                vol.Required(
-                    CONF_SCAN_INTERVAL, default=self.config_data.scan_interval
-                ): vol.All(int, vol.Range(min=MIN_SCAN_INTERVAL_SECONDS)),
-                vol.Required(
-                    CONF_MAX_STALE_DATA_AGE_SECONDS, default=self.config_data.max_stale_data_age_seconds
-                ): vol.All(int, vol.Range(min=MIN_SCAN_INTERVAL_SECONDS)),
-                vol.Required(
-                    CONF_CONNECTION_TYPE, default=self.config_data.connection_type
-                ): SelectSelector(
+                vol.Required(CONF_MAX_STALE_DATA_AGE_SECONDS, default=self.config_data.max_stale_data_age_seconds): vol.All(
+                    int, vol.Range(min=MIN_SCAN_INTERVAL_SECONDS)
+                ),
+                vol.Required(CONF_CONNECTION_TYPE, default=self.config_data.connection_type): SelectSelector(
                     SelectSelectorConfig(
                         options=[
                             {"value": CONNECTION_TCP, "label": "TCP"},
@@ -78,37 +82,58 @@ class SolArkConfigSchema:
         )
 
     def get_tcp_schema(self) -> vol.Schema:
-        '''Returns the tcp config schema based on the chosen connection type.'''
+        """Returns the tcp config schema based on the chosen connection type."""
         return vol.Schema(
             {
                 vol.Required(CONF_TCP_HOST, default=self.config_data.tcp_host): str,
                 vol.Required(CONF_TCP_PORT, default=self.config_data.tcp_port): vol.All(
                     int,
                     vol.Range(min=1, max=MAX_PORT_NUMBER),
-                    NumberSelector(
-                        NumberSelectorConfig(min=MIN_PORT, max=MAX_PORT_NUMBER, step=1, mode=NumberSelectorMode.BOX)
-                    )
+                    NumberSelector(NumberSelectorConfig(min=MIN_PORT, max=MAX_PORT_NUMBER, step=1, mode=NumberSelectorMode.BOX)),
                 ),
                 vol.Required(CONF_DEVICE_ID, default=self.config_data.device_id): vol.All(
                     int,
-                    vol.Range(min=1, max=MAX_DEVICE_ID),NumberSelector(
-                        NumberSelectorConfig(min=MIN_DEVICE_ID, max=MAX_DEVICE_ID, step=1, mode=NumberSelectorMode.BOX)
-                    )
+                    vol.Range(min=1, max=MAX_DEVICE_ID),
+                    NumberSelector(NumberSelectorConfig(min=MIN_DEVICE_ID, max=MAX_DEVICE_ID, step=1, mode=NumberSelectorMode.BOX)),
                 ),
             }
         )
 
     def get_rtu_schema(self) -> vol.Schema:
-        '''Returns the rtu config schema based on the chosen connection type.'''
+        """Returns the rtu config schema based on the chosen connection type."""
         return vol.Schema(
             {
                 vol.Required(CONF_RTU_PORT, default=self.config_data.rtu_port): str,
                 vol.Required(CONF_DEVICE_ID, default=self.config_data.device_id): vol.All(
                     int,
                     vol.Range(min=1, max=MAX_DEVICE_ID),
-                    NumberSelector(
-                        NumberSelectorConfig(min=MIN_DEVICE_ID, max=MAX_DEVICE_ID, step=1, mode=NumberSelectorMode.BOX)
+                    NumberSelector(NumberSelectorConfig(min=MIN_DEVICE_ID, max=MAX_DEVICE_ID, step=1, mode=NumberSelectorMode.BOX)),
+                ),
+            }
+        )
+
+
+# ------------------------------------------------------------
+# Options Flow Schema
+# ------------------------------------------------------------
+class SolArkOptionsFlowSchema:
+    """Class that defines the schema for the options flows."""
+
+    def get_options_schema(self, config_entry: ConfigEntry) -> vol.Schema:
+        """Returns the options config schema."""
+        return vol.Schema(
+            {
+                vol.Required(
+                    CONF_MAX_REGISTERS_PER_READ,
+                    default=config_entry.options.get(CONF_MAX_REGISTERS_PER_READ, DEFAULT_MAX_REGISTERS_PER_READ),
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=MIN_MAX_REGISTERS_PER_READ, max=MAX_MAX_REGISTERS_PER_READ, step=1, mode=NumberSelectorMode.BOX
                     )
                 ),
+                vol.Optional(
+                    CONF_OPTION_READ_TIME_OF_USE_REGISTERS,
+                    default=config_entry.options.get(CONF_OPTION_READ_TIME_OF_USE_REGISTERS, False),
+                ): BooleanSelector(),
             }
         )

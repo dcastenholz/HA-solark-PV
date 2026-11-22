@@ -12,6 +12,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from ._sensor.sensor_class import SensorClass
 from ._sensor.sensor_entity_description import SolArkSensorEntityDescription
+from .config.config_schema import CONF_OPTION_READ_TIME_OF_USE_REGISTERS
 from .config.config_sensor import ConfigSensor
 from .const import FORMAT_TOU_SENSORS_24HOUR
 from .data import SolArkData
@@ -44,6 +45,10 @@ class SolArkSensorEntity(SensorEntity, ABC):
         """Initialize the sensor entity."""
         self.runtime_data = runtime_data
         self.entity_description: SolArkSensorEntityDescription = description
+        if description.key.startswith("timeofuse_"):
+            self._attr_entity_registry_enabled_default = runtime_data.config_entry.options.get(
+                CONF_OPTION_READ_TIME_OF_USE_REGISTERS, False
+            )
 
         # Setting the entity_description on a SensorEntity handles most properties,
         # but some need to be set specifically or modified
@@ -140,12 +145,12 @@ class SolArkConfigSensor(SolArkStaticValueSensor):
         """Initialize the config sensor."""
         super().__init__(runtime_data, description)
 
-        self._attr_native_value = runtime_data.name   # pylint: disable=protected-access
+        self._attr_native_value = runtime_data.name  # pylint: disable=protected-access
         self.extra_state_attributes = ConfigSensor.get_data(runtime_data.config_entry)
 
 
 class SolArkMetricsSensor(SolArkCoordinatorSensor):
-    '''Sensor to handle coordinator metrics'''
+    """Sensor to handle coordinator metrics"""
 
 
 class SolArkTOU_TimeSensor(SolArkCoordinatorSensor):
@@ -164,7 +169,6 @@ class SolArkTOU_TimeSensor(SolArkCoordinatorSensor):
         suffix = ""
         if hours > 23 or minutes > 59:
             return f"Invalid: {raw_value}"
-
 
         if not FORMAT_TOU_SENSORS_24HOUR:
             # Convert HHMM integer to a 12-hour formatted string.
@@ -199,11 +203,9 @@ SENSOR_CLASS_MAP = {
     SensorClass.DATETIME: SolArkDateTimeSensor,
 }
 
+
 def _get_sensor_class(sensor_class: SensorClass) -> type[SolArkSensorEntity]:
     try:
         return SENSOR_CLASS_MAP[sensor_class]
     except KeyError as err:
-        raise ValueError(
-            f"Unhandled SensorClass: {sensor_class}. "
-            f"SENSOR_CLASS_MAP is incomplete."
-        ) from err
+        raise ValueError(f"Unhandled SensorClass: {sensor_class}. SENSOR_CLASS_MAP is incomplete.") from err

@@ -12,6 +12,10 @@ ATTR_MANUFACTURER = "SolArk"
 DEFAULT_DEVICE_ID: int = 1
 DEFAULT_MAX_STALE_DATA_AGE_SECONDS: int = 300  # 5 minutes
 
+DEFAULT_MAX_REGISTERS_PER_READ = 125
+MIN_MAX_REGISTERS_PER_READ = 1
+MAX_MAX_REGISTERS_PER_READ = 125
+
 MIN_SCAN_INTERVAL_SECONDS: int = 5
 MIN_DEVICE_ID: int = 1
 MAX_DEVICE_ID: int = 247
@@ -20,7 +24,6 @@ MAX_PORT_NUMBER: int = 65535
 
 # TODO - Add option for 24 hour time display
 FORMAT_TOU_SENSORS_24HOUR: bool = False
-
 # Define FAULT_TABLE as dict[int, tuple[str, str, str]]
 FAULT_TABLE: dict[int, tuple[str, str, str]] = {
     1: ("F1", "DC_Inversed_Failure", "Parallel unit off — notification, not a fault."),

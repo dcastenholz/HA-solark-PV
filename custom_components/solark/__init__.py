@@ -13,10 +13,11 @@ from .data import SolArkData
 from .helpers.base_entry_list import BaseEntryList
 
 _LOGGER = logging.getLogger(__name__)
-PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR]
+PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR, Platform.SWITCH, Platform.NUMBER]
 
 # TODO - Complete version logic and delete this
 ALLOW_VERSION_UPDATE: bool = False
+
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Load configuration entry."""
@@ -28,6 +29,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await runtime_data.on_load_entry()
 
     entry.runtime_data = runtime_data
+    entry.async_on_unload(entry.add_update_listener(async_reload_entry))
 
     # Make sure the first data read completes before adding entities. This prevents empty/None data
     await coordinator.async_config_entry_first_refresh()
@@ -40,6 +42,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     return True
+
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload configuration entry."""
@@ -63,6 +66,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     _LOGGER.debug("SolArk hub '%s' unloaded cleanly", runtime_data.name)
     return True
 
+
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Migrate configuration entry from older version to new version."""
 
@@ -72,3 +76,8 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await ConfigVersions.migrate(hass, entry)
 
     return True
+
+
+async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Reload the integration when its options change."""
+    await hass.config_entries.async_reload(entry.entry_id)

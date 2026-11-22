@@ -29,6 +29,7 @@ class ConfigData:
     name: str = DEFAULT_NAME
     scan_interval: int = DEFAULT_SCAN_INTERVAL
     max_stale_data_age_seconds: int = DEFAULT_MAX_STALE_DATA_AGE_SECONDS
+
     connection_type: ConnectionType = ConnectionType.TCP
     tcp_host: str = DEFAULT_HOST
     tcp_port: int = DEFAULT_PORT
@@ -36,7 +37,7 @@ class ConfigData:
     device_id: int = DEFAULT_DEVICE_ID
 
     @staticmethod
-    def from_storage_data(entry: ConfigEntry) ->  ConfigData:
+    def from_storage_data(entry: ConfigEntry) -> ConfigData:
         """Create config data from an entry stored in the storage database."""
         if entry.version == 1:
             config_data: ConfigData = ConfigData()

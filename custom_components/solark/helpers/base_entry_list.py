@@ -2,6 +2,7 @@
 
 from homeassistant.config_entries import ConfigEntry
 
+from ..config.config_schema import CONF_OPTION_READ_TIME_OF_USE_REGISTERS
 from ..entry_map.base_entry import BaseEntry
 from ..entry_map.base_map import BaseMap
 from ..helpers.entity_description_helper import EntityDescriptionHelper
@@ -42,51 +43,33 @@ class BaseEntryList(list[BaseEntry]):
         SolArkMetricsMap.UPDATE_SUCCESSFUL_COUNT,
     ]
 
+    _TOU_REGISTER_TYPES = ("TIME", "POWER", "VOLTAGE", "SOC", "CHARGE_SELL")
+    _TOU_DAYS = (
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY",
+        "SATURDAY",
+        "SUNDAY",
+    )
     ENABLED_BY_DEFAULT_TOU: list[BaseEntry] = [
         SolArkRegisterMap.TIMEOFUSE_ENABLED_RAW,
-        SolArkRegisterMap.TIMEOFUSE_1_TIME,
-        SolArkRegisterMap.TIMEOFUSE_2_TIME,
-        SolArkRegisterMap.TIMEOFUSE_3_TIME,
-        SolArkRegisterMap.TIMEOFUSE_4_TIME,
-        SolArkRegisterMap.TIMEOFUSE_5_TIME,
-        SolArkRegisterMap.TIMEOFUSE_6_TIME,
-        SolArkRegisterMap.TIMEOFUSE_1_POWER,
-        SolArkRegisterMap.TIMEOFUSE_2_POWER,
-        SolArkRegisterMap.TIMEOFUSE_3_POWER,
-        SolArkRegisterMap.TIMEOFUSE_4_POWER,
-        SolArkRegisterMap.TIMEOFUSE_5_POWER,
-        SolArkRegisterMap.TIMEOFUSE_6_POWER,
-        SolArkRegisterMap.TIMEOFUSE_1_VOLTAGE,
-        SolArkRegisterMap.TIMEOFUSE_2_VOLTAGE,
-        SolArkRegisterMap.TIMEOFUSE_3_VOLTAGE,
-        SolArkRegisterMap.TIMEOFUSE_4_VOLTAGE,
-        SolArkRegisterMap.TIMEOFUSE_5_VOLTAGE,
-        SolArkRegisterMap.TIMEOFUSE_6_VOLTAGE,
-        SolArkRegisterMap.TIMEOFUSE_1_SOC,
-        SolArkRegisterMap.TIMEOFUSE_2_SOC,
-        SolArkRegisterMap.TIMEOFUSE_3_SOC,
-        SolArkRegisterMap.TIMEOFUSE_4_SOC,
-        SolArkRegisterMap.TIMEOFUSE_5_SOC,
-        SolArkRegisterMap.TIMEOFUSE_6_SOC,
-        SolArkRegisterMap.TIMEOFUSE_1_CHARGE_SELL,
-        SolArkRegisterMap.TIMEOFUSE_2_CHARGE_SELL,
-        SolArkRegisterMap.TIMEOFUSE_3_CHARGE_SELL,
-        SolArkRegisterMap.TIMEOFUSE_4_CHARGE_SELL,
-        SolArkRegisterMap.TIMEOFUSE_5_CHARGE_SELL,
-        SolArkRegisterMap.TIMEOFUSE_6_CHARGE_SELL,
+        *[getattr(SolArkRegisterMap, f"TIMEOFUSE_{slot}_{kind}") for kind in _TOU_REGISTER_TYPES for slot in range(1, 7)],
+        SolArkSensorMap.TIMEOFUSE_ENABLED,
+        *[getattr(SolArkSensorMap, f"TIMEOFUSE_ENABLED_{day}") for day in _TOU_DAYS],
     ]
 
     @staticmethod
-    def _set_enabled_by_default(base_map_entry_list: list[BaseEntry]) -> None:
-        EntityDescriptionHelper.set_map_entity_registry_enabled_default(base_map_entry_list, True)
+    def _set_enabled_by_default(entries: list[BaseEntry], enabled: bool) -> None:
+        EntityDescriptionHelper.set_map_entity_registry_enabled_default(entries, enabled)
 
     @classmethod
     def set_config_enabled_by_default(cls, entry: ConfigEntry) -> None:
-        """Enable the sensors based on configuration choices by user."""
-        # TODO - Get the list from the config entry
-        # For now, just enable the sensors that were enabled by the previous version of the integration.
-        cls._set_enabled_by_default(BaseEntryList.ENABLED_BY_DEFAULT_CLASSIC)
-        cls._set_enabled_by_default(BaseEntryList.ENABLED_BY_DEFAULT_TOU)
+        """Set default enabled entities based on the user's options."""
+        cls._set_enabled_by_default(cls.ENABLED_BY_DEFAULT_CLASSIC, True)
+        enable_tou = entry.options.get(CONF_OPTION_READ_TIME_OF_USE_REGISTERS, False)
+        cls._set_enabled_by_default(cls.ENABLED_BY_DEFAULT_TOU, enable_tou)
 
     @classmethod
     def set_map_enabled_by_default(cls, base_map: BaseMap) -> None:

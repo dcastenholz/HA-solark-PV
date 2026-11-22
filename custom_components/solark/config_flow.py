@@ -4,7 +4,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.config_entries import CONN_CLASS_LOCAL_POLL, ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    CONN_CLASS_LOCAL_POLL,
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
 from homeassistant.const import CONF_DEVICE_ID, CONF_NAME, CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant, callback
 
@@ -32,6 +38,7 @@ from .modbus.modbus_config import (
     is_valid_tcp_host,
     is_valid_tcp_port,
 )
+from .options_flow import SolArkOptionsFlow
 
 
 # ------------------------------------------------------------
@@ -76,7 +83,7 @@ class SolArkConfigFlow(ConfigFlow, domain=DOMAIN):
             name = user_input[CONF_NAME]
             existing = existing_config_entry_names(self.hass)
 
-            #await self.async_set_unique_id(name)
+            # await self.async_set_unique_id(name)
 
             # if self.is_reconfiguration:
             #     entry = self._get_reconfigure_entry()
@@ -108,9 +115,7 @@ class SolArkConfigFlow(ConfigFlow, domain=DOMAIN):
     # ------------------------------------------------------------
     # Step: TCP
     # ------------------------------------------------------------
-    async def async_step_tcp(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
+    async def async_step_tcp(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Second dialog for TCP."""
 
         errors: dict[str, str] = {}
@@ -123,7 +128,7 @@ class SolArkConfigFlow(ConfigFlow, domain=DOMAIN):
             # TCP Port
             try:
                 tcp_port = int(user_input[CONF_TCP_PORT])
-            except (ValueError, TypeError):
+            except ValueError, TypeError:
                 errors[CONF_TCP_PORT] = "non_int_tcp_port"
 
             if not is_valid_tcp_port(tcp_port):
@@ -132,7 +137,7 @@ class SolArkConfigFlow(ConfigFlow, domain=DOMAIN):
             # Device ID
             try:
                 device_id = int(user_input[CONF_DEVICE_ID])
-            except (ValueError, TypeError):
+            except ValueError, TypeError:
                 errors[CONF_DEVICE_ID] = "non_int_device_id"
 
             if not is_valid_device_id(device_id):
@@ -156,9 +161,7 @@ class SolArkConfigFlow(ConfigFlow, domain=DOMAIN):
     # Step: RTU
     # ------------------------------------------------------------
 
-    async def async_step_rtu(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
+    async def async_step_rtu(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Second dialog for RTU."""
 
         errors: dict[str, str] = {}
@@ -171,7 +174,7 @@ class SolArkConfigFlow(ConfigFlow, domain=DOMAIN):
             # Device ID
             try:
                 device_id = int(user_input[CONF_DEVICE_ID])
-            except (ValueError, TypeError):
+            except ValueError, TypeError:
                 errors[CONF_DEVICE_ID] = "non_int_device_id"
 
             if not is_valid_device_id(device_id):
@@ -193,9 +196,7 @@ class SolArkConfigFlow(ConfigFlow, domain=DOMAIN):
     # ------------------------------------------------------------
     # Reconfigure
     # ------------------------------------------------------------
-    async def async_step_reconfigure(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
+    async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Handle reconfiguration of an existing entry."""
 
         self.is_reconfiguration = True
@@ -207,7 +208,9 @@ class SolArkConfigFlow(ConfigFlow, domain=DOMAIN):
 
             self._config_data.name = entry.data.get(CONF_NAME, DEFAULT_NAME)
             self._config_data.scan_interval = entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
-            self._config_data.max_stale_data_age_seconds = entry.data.get(CONF_MAX_STALE_DATA_AGE_SECONDS, DEFAULT_MAX_STALE_DATA_AGE_SECONDS)
+            self._config_data.max_stale_data_age_seconds = entry.data.get(
+                CONF_MAX_STALE_DATA_AGE_SECONDS, DEFAULT_MAX_STALE_DATA_AGE_SECONDS
+            )
             self._config_data.device_id = config_data.device_id
 
             if config_data.connection_type == ConnectionType.TCP:
@@ -232,6 +235,13 @@ class SolArkConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_update_reload_and_abort(entry, data=data, reason="reconfigure_successful")
 
         return self.async_create_entry(title=self._config_data.name, data=data)
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        """Return the options flow for this config entry."""
+        return SolArkOptionsFlow()
+
 
 # ------------------------------------------------------------
 # Helpers

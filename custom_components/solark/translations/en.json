@@ -70,5 +70,15 @@
         }
       }
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "max_registers_per_read": "Maximum registers per Modbus read",
+          "read_time_of_use_registers": "Read Time of Use Entities"
+        }
+      }
+    }
   }
 }
