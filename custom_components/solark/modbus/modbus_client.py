@@ -296,7 +296,7 @@ class SolArkModbusClient:
 
             return response
 
-    def _write_registers(self, address: int, values: list[int]) -> ModbusResponse:
+    def write_registers(self, address: int, values: list[int]) -> ModbusResponse:
         """Writes a block of holding registers to the inverter via Modbus.
 
         Catch and handle common exceptions by returning error.
@@ -330,7 +330,7 @@ class SolArkModbusClient:
         Catch and handle common exceptions by returning error.
         Should not return NONE, and bubbles up ONLY unexpected exceptions.
         """
-        self._write_registers(address, [value])
+        return self.write_registers(address, [value])
 
     def close(self) -> None:
         """Close the Modbus client connection safely."""

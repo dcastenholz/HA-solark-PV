@@ -69,6 +69,19 @@
           "off": "Disabled"
         }
       }
+    },
+    "switch": {
+      "read_time_of_use_registers": {
+        "name": "Time of Use Entities"
+      },
+      "enable_register_writes": {
+        "name": "Enable Writing to Registers"
+      }
+    },
+    "number": {
+      "max_registers_per_read": {
+        "name": "Maximum registers per Modbus read"
+      }
     }
   },
   "options": {
@@ -76,7 +89,8 @@
       "init": {
         "data": {
           "max_registers_per_read": "Maximum registers per Modbus read",
-          "read_time_of_use_registers": "Read Time of Use Entities"
+          "read_time_of_use_registers": "Read Time of Use Entities",
+          "enable_register_writes": "Enable Writing to Registers"
         }
       }
     }

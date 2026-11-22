@@ -53,6 +53,8 @@ class BaseEntryList(list[BaseEntry]):
         "SATURDAY",
         "SUNDAY",
     )
+
+    # TODO - Make this an explicit list of entries.
     ENABLED_BY_DEFAULT_TOU: list[BaseEntry] = [
         SolArkRegisterMap.TIMEOFUSE_ENABLED_RAW,
         *[getattr(SolArkRegisterMap, f"TIMEOFUSE_{slot}_{kind}") for kind in _TOU_REGISTER_TYPES for slot in range(1, 7)],

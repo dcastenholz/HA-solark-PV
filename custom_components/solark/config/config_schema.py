@@ -38,8 +38,9 @@ CONF_TCP_PORT = "tcp_port"
 CONF_RTU_PORT = "rtu_port"
 CONF_DEVICE_ID = "device_id"
 CONF_MAX_STALE_DATA_AGE_SECONDS: Final = "max_stale_data_age_seconds"
-CONF_MAX_REGISTERS_PER_READ = "max_registers_per_read"
+CONF_OPTION_MAX_REGISTERS_PER_READ = "max_registers_per_read"
 CONF_OPTION_READ_TIME_OF_USE_REGISTERS = "read_time_of_use_registers"
+CONF_OPTION_ENABLE_REGISTER_WRITES = "enable_register_writes"
 
 
 # ------------------------------------------------------------
@@ -124,16 +125,20 @@ class SolArkOptionsFlowSchema:
         return vol.Schema(
             {
                 vol.Required(
-                    CONF_MAX_REGISTERS_PER_READ,
-                    default=config_entry.options.get(CONF_MAX_REGISTERS_PER_READ, DEFAULT_MAX_REGISTERS_PER_READ),
+                    CONF_OPTION_MAX_REGISTERS_PER_READ,
+                    default=config_entry.options.get(CONF_OPTION_MAX_REGISTERS_PER_READ, DEFAULT_MAX_REGISTERS_PER_READ),
                 ): NumberSelector(
                     NumberSelectorConfig(
                         min=MIN_MAX_REGISTERS_PER_READ, max=MAX_MAX_REGISTERS_PER_READ, step=1, mode=NumberSelectorMode.BOX
                     )
                 ),
-                vol.Optional(
+                vol.Required(
                     CONF_OPTION_READ_TIME_OF_USE_REGISTERS,
                     default=config_entry.options.get(CONF_OPTION_READ_TIME_OF_USE_REGISTERS, False),
+                ): BooleanSelector(),
+                vol.Required(
+                    CONF_OPTION_ENABLE_REGISTER_WRITES,
+                    default=config_entry.options.get(CONF_OPTION_ENABLE_REGISTER_WRITES, False),
                 ): BooleanSelector(),
             }
         )

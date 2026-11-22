@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import timedelta
 from typing import Any
@@ -42,6 +43,7 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
         # Register the coordinator with the runtime_data
         self._runtime_data = runtime_data
         self._runtime_data.coordinator = self
+        self._modbus_lock = asyncio.Lock()
 
         self.coordinator_metrics = self._runtime_data.coordinator_metrics
         self.coordinator_metrics.on_startup()
@@ -96,6 +98,10 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
         return return_data | self._runtime_data.metrics_map.data
 
     async def _async_read_registers(self) -> bool:
+        async with self._modbus_lock:
+            return await self._async_read_registers_unlocked()
+
+    async def _async_read_registers_unlocked(self) -> bool:
         modbus_client: SolArkModbusClient = self._runtime_data.modbus_client
 
         # Initialize the register map prior to attempting read
@@ -111,7 +117,8 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
             try:
                 # TODO - revisit the success and has_inverter_data logic.
                 pipeline_ok = await self.hass.async_add_executor_job(modbus_client.read_modbus_inverter_data)
-                self.has_inverter_data = True
+                if pipeline_ok:
+                    self.has_inverter_data = True
 
             except Exception as e:
                 pipeline_ok = False
@@ -132,31 +139,57 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
         # ----------------------------------
         return pipeline_ok
 
-    async def async_write_register(self, address: int, value: int) -> bool:
-        """Write to a single register on the inverter."""
-
+    async def async_write_registers(self, address: int, values: list[int]) -> bool:
+        """Write consecutive registers on the inverter."""
         modbus_client: SolArkModbusClient = self._runtime_data.modbus_client
 
-        _LOGGER.debug("Writing to register %d: %d", address, value)
+        _LOGGER.debug("Writing to registers starting at %d: %s", address, values)
         try:
-            result = await self.hass.async_add_executor_job(modbus_client.write_register(address=address, value=value))
+            async with self._modbus_lock:
+                result = await self.hass.async_add_executor_job(
+                    modbus_client.write_registers,
+                    address,
+                    values,
+                )
 
-            if result.is_error:
-                _LOGGER.error("Failed to write to register %d: %s", address, result.error)
-                return False
+                if result.is_error:
+                    _LOGGER.error(
+                        "Failed to write registers starting at %d: %s",
+                        address,
+                        result,
+                    )
+                    return False
 
-            # Immediately request a refresh to update the UI with the new value
-            await self.async_request_refresh()
+                # Read the data back from the inverter so the UI reflects fresh values.
+                pipeline_ok = await self._async_read_registers_unlocked()
+                if not pipeline_ok:
+                    _LOGGER.error(
+                        "Registers were written starting at %d, but fresh readback failed",
+                        address,
+                    )
+                    return False
 
-            # TODO - Need to read just the written registers and then call async_set_updated_data()
-            # cached_data: CoordinatorData = self._runtime_data.last_data_updated
+                map_processor = CoordinatorMapProcessor(self._runtime_data)
+                await self.hass.async_add_executor_job(map_processor.post_process)
+                self._runtime_data.cache_updated_data()
+                await self.hass.async_add_executor_job(map_processor.post_process_metrics_maps)
 
-            # self.async_set_updated_data(data)
+                # Publish the freshly read data without using the cached-data fallback.
+                return_data = (
+                    self._runtime_data.register_map.data
+                    | self._runtime_data.calculated_sensor_map.data
+                    | self._runtime_data.metrics_map.data
+                )
+                self.coordinator_metrics.on_data_update_result(True)
+                self.coordinator_metrics.on_return_realtime_data()
+                self.async_set_updated_data(return_data)
+                return True
 
-            return True
-
-        except Exception as e:
-            _LOGGER.exception("Unexpected error writing to register %d: %s", address, e)
+        except Exception:
+            _LOGGER.exception(
+                "Unexpected error writing or reading back registers starting at %d",
+                address,
+            )
             return False
 
     def _publish_partial_update(self, updates: dict[str, SensorValue]) -> None:
@@ -201,12 +234,11 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
             self.coordinator_metrics.on_return_no_recent_cached_data()
             return {"faultmsg": "Lost communication with inverter"}
 
-        # We have cached data, and it is recent, so use it!
+        # We have recent cached data, so use it!
         _LOGGER.warning(
             "Returning recent cached data (%.1f seconds old) due to communication error.",
             cached_data.age.seconds,
         )
-        # Record the return of recent cached data
         self.coordinator_metrics.on_return_recent_cached_data()
         return cached_data.data
 
