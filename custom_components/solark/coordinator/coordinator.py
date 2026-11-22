@@ -76,7 +76,11 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
         pipeline_ok: bool = await self._async_read_registers()
 
         if pipeline_ok:
-            pipeline_ok = await self.hass.async_add_executor_job(map_processor.post_process)
+            try:
+                pipeline_ok = await self.hass.async_add_executor_job(map_processor.post_process)
+            except Exception as exc:
+                pipeline_ok = False
+                _LOGGER.exception("Unexpected error post-processing register data: %s", exc)
 
         self.coordinator_metrics.on_data_update_result(pipeline_ok)
 
@@ -92,7 +96,10 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
             return_data = self._try_get_cached_data()
 
         # Set the sensor_values for all the metrics sensors
-        await self.hass.async_add_executor_job(map_processor.post_process_metrics_maps)
+        try:
+            await self.hass.async_add_executor_job(map_processor.post_process_metrics_maps)
+        except Exception as exc:
+            _LOGGER.exception("Unexpected error post-processing metrics data: %s", exc)
 
         # Return a dictionary including the inverter data and the metrics data
         return return_data | self._runtime_data.metrics_map.data
@@ -245,7 +252,8 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
     async def async_stop(self, *_):
         """Stop coordinator updates and close the client."""
         try:
-            await self.hass.async_add_executor_job(self._runtime_data.modbus_client.close)
+            async with self._modbus_lock:
+                await self.hass.async_add_executor_job(self._runtime_data.modbus_client.close)
         # TODO - log the full exception here to try to catch the reason for the spurious failures.
         except Exception as exc:
             _LOGGER.error("Error stopping coordinator: %s", exc, exc_info=True)

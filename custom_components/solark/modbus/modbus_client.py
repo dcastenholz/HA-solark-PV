@@ -47,7 +47,7 @@ class SolArkModbusClient:
             self._client = ModbusClientWrapper(serial_port=config.serial_port, baudrate=9600)
 
         self.device_id = config.device_id
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._register_map = register_map
         self._connected = False
         self._stopped = False
@@ -159,16 +159,23 @@ class SolArkModbusClient:
                 )
                 return False
 
-            decoder = BinaryPayloadDecoder(response.registers)
-
-            entries = self._register_map.entries_register_read_in_address_range(
-                address,
-                count,
-            )
-
-            self._decode_register_map_entries(decoder, entries)
-
-            return not self._register_map.is_error()
+            try:
+                decoder = BinaryPayloadDecoder(response.registers)
+                entries = self._register_map.entries_register_read_in_address_range(
+                    address,
+                    count,
+                )
+                self._decode_register_map_entries(decoder, entries)
+            except Exception as exc:
+                _LOGGER.exception(
+                    "Unexpected error decoding register range %d-%d: %s",
+                    address,
+                    address + count - 1,
+                    exc,
+                )
+                self._register_map.set_error()
+                return False
+        return not self._register_map.is_error()
 
     def _process_register_range(self, start_register: BaseRegisterEntry, end_register: BaseRegisterEntry | None = None):
         """Read the holding registers and decode the values for a range of BaseRegisterEntry objects."""
@@ -199,43 +206,53 @@ class SolArkModbusClient:
             self._register_map.set_error()
             return
 
-        decoder = BinaryPayloadDecoder(response.registers)
-
-        entries = self._register_map.entries_register_read_in_range(start_register, end_register)
-        self._decode_register_map_entries(decoder, entries)
+        try:
+            decoder = BinaryPayloadDecoder(response.registers)
+            entries = self._register_map.entries_register_read_in_range(start_register, end_register)
+            self._decode_register_map_entries(decoder, entries)
+        except Exception as exc:
+            _LOGGER.exception(
+                "Unexpected error decoding registers %d-%d: %s",
+                start_register.address,
+                end_register.address + end_register.register_length - 1,
+                exc,
+            )
+            self._register_map.set_error()
 
     def _decode_register_map_entries(self, decoder: BinaryPayloadDecoder, entries: Iterator[BaseRegisterEntry]) -> None:
         """Decode the Modbus response registers and update the register map entries with the decoded values."""
         next_address: int | None = None
+        current_address: int | None = None
+        try:
+            for entry in entries:
+                current_address = entry.address
+                # Skip if there is a gap in the registers we want to process.
+                if next_address is not None and entry.address != next_address:
+                    gap = entry.address - next_address
+                    decoder.skip_registers(gap)
 
-        for entry in entries:
-            # Skip if there is a gap in the registers we want to process.
-            if next_address is not None and entry.address != next_address:
-                gap = entry.address - next_address
-                decoder.skip_registers(gap)
+                if isinstance(entry, StringEntry):
+                    self._decode_register_map_string_entry(decoder, entry)
+                    if entry.sensor_value is None:
+                        _LOGGER.error("Failed to decode register %s with data type string: value is None", entry.address)
+                        self._register_map.set_error()
+                elif isinstance(entry, RegisterBoolEntry):
+                    self._decode_register_map_bool_entry(decoder, entry)
+                    if entry.sensor_value is None:
+                        _LOGGER.error("Failed to decode register %s with data type bool: value is None", entry.address)
+                        self._register_map.set_error()
+                elif isinstance(entry, RegisterNumericEntry):
+                    self._decode_register_map_numeric_entry(decoder, entry)
+                    if entry.sensor_value is None:
+                        _LOGGER.error("Failed to decode register %s with data type %s: value is None", entry.address, entry.data_type)
+                        self._register_map.set_error()
+                else:
+                    raise RuntimeError("Unhandled entry type: %s (entry=%s)" % (type(entry).__name__, entry))
 
-            if isinstance(entry, StringEntry):
-                self._decode_register_map_string_entry(decoder, entry)
-
-                if entry.sensor_value is None:
-                    _LOGGER.error("Failed to decode register %s with data type string: value is None", entry.address)
-                    self._register_map.set_error()
-            elif isinstance(entry, RegisterBoolEntry):
-                self._decode_register_map_bool_entry(decoder, entry)
-
-                if entry.sensor_value is None:
-                    _LOGGER.error("Failed to decode register %s with data type bool: value is None", entry.address)
-                    self._register_map.set_error()
-            elif isinstance(entry, RegisterNumericEntry):
-                self._decode_register_map_numeric_entry(decoder, entry)
-
-                if entry.sensor_value is None:
-                    _LOGGER.error("Failed to decode register %s with data type %s: value is None", entry.address, entry.data_type)
-                    self._register_map.set_error()
-            else:
-                raise RuntimeError(f"Unhandled entry type: {type(entry).__name__} (entry={entry})")
-
-            next_address = entry.address + entry.register_length
+                next_address = entry.address + entry.register_length
+        except Exception as exc:
+            _LOGGER.exception("Unexpected error decoding register %s: %s", current_address, exc)
+            self._register_map.set_error()
 
     def _decode_register_map_string_entry(self, decoder: BinaryPayloadDecoder, entry: StringEntry) -> None:
         """Decode a single register map entry using the specified decoder, and store the value into the register entry."""
