@@ -29,7 +29,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await runtime_data.on_load_entry()
 
     entry.runtime_data = runtime_data
-    entry.async_on_unload(entry.add_update_listener(async_reload_entry))
+    # entry.async_on_unload(entry.add_update_listener(async_reload_entry))
 
     # Make sure the first data read completes before adding entities. This prevents empty/None data
     await coordinator.async_config_entry_first_refresh()
@@ -78,6 +78,6 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
-async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Reload the integration when its options change."""
-    await hass.config_entries.async_reload(entry.entry_id)
+# async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+#     """Reload the integration when its options change."""
+#     await hass.config_entries.async_reload(entry.entry_id)

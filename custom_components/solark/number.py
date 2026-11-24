@@ -7,6 +7,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .config.config_option import SolArkOptionEntityMixin
 from .config.config_schema import CONF_OPTION_MAX_REGISTERS_PER_READ
 from .const import (
     DEFAULT_MAX_REGISTERS_PER_READ,
@@ -23,10 +24,15 @@ async def async_setup_entry(
 ) -> None:
     """Set up Sol-Ark configuration numbers."""
     runtime_data: SolArkData = entry.runtime_data
-    async_add_entities([SolArkMaxRegistersPerReadNumber(entry, runtime_data.device_info)])
+
+    numbers = [
+        SolArkMaxRegistersPerReadNumber(entry, runtime_data.device_info),
+    ]
+
+    async_add_entities(numbers)
 
 
-class SolArkOptionNumber(NumberEntity):
+class SolArkOptionNumber(SolArkOptionEntityMixin, NumberEntity):
     """Base class for Sol-Ark configuration numbers."""
 
     _attr_entity_category = EntityCategory.CONFIG
@@ -37,6 +43,7 @@ class SolArkOptionNumber(NumberEntity):
 
     option_key: str
     default_value: int
+    reload_after_edit: bool = False
 
     def __init__(self, entry: ConfigEntry, device_info) -> None:
         """Initialize the number entity."""
@@ -50,12 +57,20 @@ class SolArkOptionNumber(NumberEntity):
         return int(self._entry.options.get(self.option_key, self.default_value))
 
     async def async_set_native_value(self, value: float) -> None:
-        """Save the new value and reload the integration."""
+        """Save the new value and optionally reload the integration."""
+
+        old_value = self.native_value
+        new_value = int(value)
+        self._log_option_change(old_value, new_value)
+
         self.hass.config_entries.async_update_entry(
             self._entry,
             options={**self._entry.options, self.option_key: int(value)},
         )
-        await self.hass.config_entries.async_reload(self._entry.entry_id)
+        self.async_write_ha_state()
+
+        if self.reload_after_edit:
+            await self.hass.config_entries.async_reload(self._entry.entry_id)
 
 
 class SolArkMaxRegistersPerReadNumber(SolArkOptionNumber):

@@ -20,6 +20,8 @@ from ..config.config_connection_type import ConnectionType
 from ..entry_map.base_entry import BaseRegisterEntry
 from ..entry_map.binary_sensor_entry import RegisterBoolEntry
 from ..entry_map.register_entry import DataType, RegisterNumericEntry, StringEntry
+from ..entry_map.register_range import RegisterRange
+from ..helpers.base_entry_list import BaseEntryList
 from ..maps.solark_register_map import SolArkRegisterMap
 from ..register_value_types import SensorValue
 from .binary_payload_decoder import BinaryPayloadDecoder
@@ -39,7 +41,7 @@ class ModbusDecodeError(RuntimeError):
 class SolArkModbusClient:
     """Thread-safe wrapper for reading inverter data from Modbus using register dictionary."""
 
-    def __init__(self, config: ModbusConfig, register_map: SolArkRegisterMap) -> None:
+    def __init__(self, config: ModbusConfig, register_map: SolArkRegisterMap, max_registers_per_read: int) -> None:
         """Initialize the Modbus hub."""
         if config.connection_type == ConnectionType.TCP:
             self._client = ModbusClientWrapper(host=config.host, port=config.port)
@@ -49,6 +51,7 @@ class SolArkModbusClient:
         self.device_id = config.device_id
         self._lock = threading.RLock()
         self._register_map = register_map
+        self.max_registers_per_read = max_registers_per_read
         self._connected = False
         self._stopped = False
 
@@ -80,50 +83,62 @@ class SolArkModbusClient:
         """Read the static inverter data from the inverter and store the results in the register map."""
 
         # TODO - Move this to a static data list and read once and save values.
-        self._process_register_range(self._register_map.SN, self._register_map.INFO_RATED_POWER)  # R5 - R16
+        self._process_register_range(RegisterRange(self._register_map.SN, self._register_map.INFO_RATED_POWER))  # R5 - R16
 
         if self._register_map.is_error():
             _LOGGER.error("Reading inverter data failed!")
 
         return not self._register_map.is_error()
 
+    # def read_modbus_realtime_data(self) -> bool:
+    #     """Read the real-time data from the inverter and store the results in the register map."""
+    #     self._process_register_range(self._register_map.INFO_MPPT_PHASE_COUNTS_RAW, self._register_map.SYSTEM_TIME_MS_RAW)  # R18 - R24
+
+    #     # self._process_register_range(self.register_map.DAILYINV_E, self.register_map.GRIDFREQ)  # R60 - R79
+    #     # self._process_register_range(self.register_map.DAILYLOAD_E, self.register_map.ACHSTempC)  # R84 - R91
+
+    #     self._process_register_range(self._register_map.DAILYINV_E, self._register_map.ACHSTempC)  # R60 - R91
+
+    #     # self._process_register_range(self._register_map.TOTALINV_E, self._register_map.DAILYPV_E)  # R96 - R108
+    #     # self._process_register_range(self._register_map.PV1_V, self._register_map.PV3_C)  # R109 - R114
+
+    #     self._process_register_range(self._register_map.TOTALINV_E, self._register_map.PV3_C)  # R96 - R114
+
+    #     # self._process_register_range(self._register_map.GRIDL1N_V, self._register_map.GRIDLMTL1_P)  # R150 - R170
+    #     # self._process_register_range(self._register_map.GRIDLMTL2_P, self._register_map.PV3_P)  # R171 - R188
+    #     # self._process_register_range(self._register_map.BATT_P, self._register_map.GEN_FREQ)  # R190 - R196
+
+    #     # self._process_register_range(self._register_map.GRIDL1N_V, self._register_map.GRID_RLY)  # R150 - R194
+    #     # self._process_register_range(self._register_map.GEN_RLY_RAW)  # R195
+    #     # self._process_register_range(self._register_map.GEN_FREQ)  # R196
+
+    #     self._process_register_range(self._register_map.GRIDL1N_V, self._register_map.GEN_FREQ)  # R150 - R196
+
+    #     self._process_register_range(self._register_map.BATT_MEASURE_MODE_RAW)  # R213
+    #     self._process_register_range(self._register_map.BATT_CHARGE_CURRENT_LIMIT)  # R230
+
+    #     self._process_register_range(self._register_map.TIMEOFUSE_ENABLED_RAW, self._register_map.TIMEOFUSE_6_CHARGE_SELL)  # R248 - R279
+
+    #     self._process_register_range(self._register_map.BMS_CHARGING_VOLTAGE, self._register_map.BMS_TEMP)  # R312 - R319
+
+    #     return not self._register_map.is_error()
+
     def read_modbus_realtime_data(self) -> bool:
         """Read the real-time data from the inverter and store the results in the register map."""
-        self._process_register_range(self._register_map.INFO_MPPT_PHASE_COUNTS_RAW, self._register_map.SYSTEM_TIME_MS_RAW)  # R18 - R24
 
-        # self._process_register_range(self.register_map.DAILYINV_E, self.register_map.GRIDFREQ)  # R60 - R79
-        # self._process_register_range(self.register_map.DAILYLOAD_E, self.register_map.ACHSTempC)  # R84 - R91
+        for register_range in BaseEntryList.READ_REALTIME_REGISTER_RANGES:
+            self._process_register_range(register_range)
 
-        self._process_register_range(self._register_map.DAILYINV_E, self._register_map.ACHSTempC)  # R60 - R91
-
-        # self._process_register_range(self._register_map.TOTALINV_E, self._register_map.DAILYPV_E)  # R96 - R108
-        # self._process_register_range(self._register_map.PV1_V, self._register_map.PV3_C)  # R109 - R114
-
-        self._process_register_range(self._register_map.TOTALINV_E, self._register_map.PV3_C)  # R96 - R114
-
-        # self._process_register_range(self._register_map.GRIDL1N_V, self._register_map.GRIDLMTL1_P)  # R150 - R170
-        # self._process_register_range(self._register_map.GRIDLMTL2_P, self._register_map.PV3_P)  # R171 - R188
-        # self._process_register_range(self._register_map.BATT_P, self._register_map.GEN_FREQ)  # R190 - R196
-
-        # self._process_register_range(self._register_map.GRIDL1N_V, self._register_map.GRID_RLY)  # R150 - R194
-        # self._process_register_range(self._register_map.GEN_RLY_RAW)  # R195
-        # self._process_register_range(self._register_map.GEN_FREQ)  # R196
-
-        self._process_register_range(self._register_map.GRIDL1N_V, self._register_map.GEN_FREQ)  # R150 - R196
-
-        self._process_register_range(self._register_map.BATT_MEASURE_MODE_RAW)  # R213
-        self._process_register_range(self._register_map.BATT_CHARGE_CURRENT_LIMIT)  # R230
-
-        self._process_register_range(self._register_map.TIMEOFUSE_ENABLED_RAW, self._register_map.TIMEOFUSE_6_CHARGE_SELL)  # R248 - R279
-
-        self._process_register_range(self._register_map.BMS_CHARGING_VOLTAGE, self._register_map.BMS_TEMP)  # R312 - R319
+            if self._register_map.is_error():
+                return False
 
         return not self._register_map.is_error()
 
+    # TODO - Remove if unused.
     def read_register_entry(self, entry: BaseRegisterEntry) -> dict[str, SensorValue]:
         """Read one register-map entry and return its processed value."""
         self._register_map.init()
-        self._process_register_range(entry)
+        self._process_register_range(RegisterRange.single(entry))
 
         if self._register_map.is_error() or entry.sensor_value is None:
             return {}
@@ -135,12 +150,11 @@ class SolArkModbusClient:
 
         return {entry.key: entry.sensor_value}
 
-    def read_modbus_register_range(
-        self,
-        address: int,
-        count: int = 1,
-    ) -> bool:
+    def read_modbus_register_range(self, register_range: RegisterRange) -> bool:
         """Read and decode a specific range of holding registers."""
+
+        address: int = register_range.start.address
+        count: int = register_range.count
 
         if count < 1 or count > MAX_READ_REGISTER_COUNT:
             raise ValueError(f"Register count must be between 1 and {MAX_READ_REGISTER_COUNT}")
@@ -157,67 +171,57 @@ class SolArkModbusClient:
                     address,
                     address + count - 1,
                 )
+                self._register_map.set_error()
                 return False
 
+            decoder = BinaryPayloadDecoder(response.registers)
+            entries = self._register_map.entries_register_read_in_range(
+                register_range.start,
+                register_range.finish,
+            )
+            self._decode_register_map_entries(decoder, entries)
+
+        return not self._register_map.is_error()
+
+    def _process_register_range(self, register_range: RegisterRange) -> None:
+        """Read holding registers in configured-size chunks and decode the range."""
+
+        start_register = register_range.start
+        finish_register = register_range.finish
+
+        register_count = finish_register.address + finish_register.register_length - start_register.address
+
+        if register_count < 1 or register_count > MAX_READ_REGISTER_COUNT:
+            raise ValueError(f"Register count must be between 1 and {MAX_READ_REGISTER_COUNT}")
+
+        max_registers_per_read = max(1, min(int(self.max_registers_per_read), MAX_READ_REGISTER_COUNT))
+        last_address = start_register.address + register_count - 1
+        registers: list[int] = []
+
+        with self._lock:
+            for address in range(start_register.address, last_address + 1, max_registers_per_read):
+                count = min(max_registers_per_read, last_address - address + 1)
+
+                response = self._read_holding_registers(address=address, count=count)
+                if response.is_error:
+                    _LOGGER.error("Processing registers %d-%d failed!", address, address + count - 1)
+                    self._register_map.set_error()
+                    return
+
+                registers.extend(response.registers)
+
             try:
-                decoder = BinaryPayloadDecoder(response.registers)
-                entries = self._register_map.entries_register_read_in_address_range(
-                    address,
-                    count,
-                )
+                decoder = BinaryPayloadDecoder(registers)
+                entries = self._register_map.entries_register_read_in_range(start_register, finish_register)
                 self._decode_register_map_entries(decoder, entries)
             except Exception as exc:
                 _LOGGER.exception(
-                    "Unexpected error decoding register range %d-%d: %s",
-                    address,
-                    address + count - 1,
+                    "Unexpected error decoding registers %d-%d: %s",
+                    start_register.address,
+                    last_address,
                     exc,
                 )
                 self._register_map.set_error()
-                return False
-        return not self._register_map.is_error()
-
-    def _process_register_range(self, start_register: BaseRegisterEntry, end_register: BaseRegisterEntry | None = None):
-        """Read the holding registers and decode the values for a range of BaseRegisterEntry objects."""
-
-        if end_register is None:
-            end_register = start_register
-
-        register_count = end_register.address + end_register.register_length - start_register.address
-
-        # Per SolArk modbus documentation, register count read is 0x0001~ 0x007D, or 1 to 125
-        if register_count > MAX_READ_REGISTER_COUNT:
-            raise RuntimeError(
-                f"Holding register read count exceeds maximum of {MAX_READ_REGISTER_COUNT}. Register range requested contains {register_count} registers."
-            )
-
-        # Init the register map entries prior to read attempt
-        # self._register_map.init_register_range(start_register, end_register)
-
-        # Read the registers from the inverter
-        response = self._read_holding_registers(address=start_register.address, count=register_count)
-
-        # Process the Modbus response and update the register map entries with the decoded values if successful,
-        # otherwise set error state on the register map
-        if response.is_error:
-            _LOGGER.error(
-                "Processing registers %d-%d failed!", start_register.address, end_register.address + end_register.register_length - 1
-            )
-            self._register_map.set_error()
-            return
-
-        try:
-            decoder = BinaryPayloadDecoder(response.registers)
-            entries = self._register_map.entries_register_read_in_range(start_register, end_register)
-            self._decode_register_map_entries(decoder, entries)
-        except Exception as exc:
-            _LOGGER.exception(
-                "Unexpected error decoding registers %d-%d: %s",
-                start_register.address,
-                end_register.address + end_register.register_length - 1,
-                exc,
-            )
-            self._register_map.set_error()
 
     def _decode_register_map_entries(self, decoder: BinaryPayloadDecoder, entries: Iterator[BaseRegisterEntry]) -> None:
         """Decode the Modbus response registers and update the register map entries with the decoded values."""

@@ -41,6 +41,7 @@ CONF_MAX_STALE_DATA_AGE_SECONDS: Final = "max_stale_data_age_seconds"
 CONF_OPTION_MAX_REGISTERS_PER_READ = "max_registers_per_read"
 CONF_OPTION_READ_TIME_OF_USE_REGISTERS = "read_time_of_use_registers"
 CONF_OPTION_ENABLE_REGISTER_WRITES = "enable_register_writes"
+CONF_OPTION_ENABLE_EXTENDED_DATA_METRICS = "enable_extended_data_metrics"
 
 
 # ------------------------------------------------------------
@@ -139,6 +140,10 @@ class SolArkOptionsFlowSchema:
                 vol.Required(
                     CONF_OPTION_ENABLE_REGISTER_WRITES,
                     default=config_entry.options.get(CONF_OPTION_ENABLE_REGISTER_WRITES, False),
+                ): BooleanSelector(),
+                vol.Required(
+                    CONF_OPTION_ENABLE_EXTENDED_DATA_METRICS,
+                    default=config_entry.options.get(CONF_OPTION_ENABLE_EXTENDED_DATA_METRICS, False),
                 ): BooleanSelector(),
             }
         )

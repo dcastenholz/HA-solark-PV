@@ -74,3 +74,16 @@ class RegisterMap(BaseMap[BaseRegisterEntry], ABC):
             if entry.address > end.address:
                 break
             yield entry
+
+    def entries_register_read_at_address_range(self, start_address: int, count: int) -> Iterator[BaseRegisterEntry]:
+        """Yield entries fully contained within an address range."""
+        end_address = start_address + count
+
+        for entry in self._entries:
+            if entry.address < start_address:
+                continue
+            if entry.address + entry.register_length > end_address:
+                continue
+            if entry.address >= end_address:
+                break
+            yield entry

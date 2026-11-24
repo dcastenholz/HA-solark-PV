@@ -10,6 +10,7 @@ from typing import Any
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from ..data import SolArkData
+from ..helpers.base_entry_list import BaseEntryList
 from ..modbus.modbus_client import SolArkModbusClient
 from ..register_value_types import SensorValue
 from .coordinator_data import CoordinatorData
@@ -200,21 +201,31 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
             return False
 
     def _publish_partial_update(self, updates: dict[str, SensorValue]) -> None:
-        # Publish a complete coordinator dictionary, preserving unchanged keys.
+        """Publish partial updates and keep cached data synchronized."""
+
+        # Update the current coordinator data.
         current = dict(self.data or {})
         current.update(updates)
+
+        # Update the latest cached data, preserving its timestamp.
+        cached = self._runtime_data.last_data_updated
+        cached_values = dict(cached.data)
+        cached_values.update(updates)
+
+        self._runtime_data.last_data_updated = CoordinatorData(
+            data=cached_values,
+            timestamp=cached.timestamp,
+        )
+
+        # Publish the updated coordinator data.
+        _LOGGER.debug("Publishing TOU update to coordinator listeners")
         self.async_set_updated_data(current)
 
-        # Keep the fallback values consistent with the published values.
-        cached = self._runtime_data.last_data_updated
-        if cached is not None:
-            cached_values = dict(cached.data)
-            cached_values.update(updates)
-            self._runtime_data.previous_data_updated = cached
-            self._runtime_data.last_data_updated = CoordinatorData(
-                data=cached_values,
-                timestamp=cached.timestamp,
-            )
+        _LOGGER.debug(
+            "Published partial update: %d/%d TOU values present",
+            sum(key in self.data for key in (entry.key for entry in BaseEntryList.ENABLED_BY_DEFAULT_TOU)),
+            len(BaseEntryList.ENABLED_BY_DEFAULT_TOU),
+        )
 
     def _try_get_cached_data(self) -> dict[str, SensorValue]:
         """Use last successful data if it's not too old.
@@ -259,3 +270,70 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
             _LOGGER.error("Error stopping coordinator: %s", exc, exc_info=True)
 
         self.coordinator_metrics.on_shutdown()
+
+    async def async_refresh_time_of_use_registers(self) -> bool:
+        """Refresh only the Time of Use registers and their calculated sensors."""
+        async with self._modbus_lock:
+            register_map = self._runtime_data.register_map
+            modbus_client = self._runtime_data.modbus_client
+
+            register_range = BaseEntryList.TIME_OF_USE_REGISTER_RANGE
+
+            start = register_map.TIMEOFUSE_ENABLED_RAW
+            end = register_map.TIMEOFUSE_6_CHARGE_SELL
+
+            count = end.address + end.register_length - start.address
+
+            _LOGGER.debug(
+                "Refreshing Time of Use registers %d-%d",
+                start.address,
+                start.address + count - 1,
+            )
+
+            # Read and decode only the TOU register range.
+            success = await self.hass.async_add_executor_job(
+                modbus_client.read_modbus_register_range,
+                register_range,
+            )
+
+            _LOGGER.debug(
+                "Modbus read completed: success=%s, register_map_error=%s",
+                success,
+                register_map.is_error(),
+            )
+
+            if not success:
+                _LOGGER.error("Failed to refresh Time of Use registers")
+                return False
+
+            # Recalculate derived sensor values.
+            map_processor = CoordinatorMapProcessor(self._runtime_data)
+            await self.hass.async_add_executor_job(map_processor.post_process)
+
+            _LOGGER.debug(
+                "Post-processing completed: register entries=%d, calculated entries=%d",
+                len(register_map.data),
+                len(self._runtime_data.calculated_sensor_map.data),
+            )
+
+            # Collect only the TOU entities.
+            tou_keys = {entry.key for entry in BaseEntryList.ENABLED_BY_DEFAULT_TOU}
+
+            updates = {
+                key: value
+                for data in (register_map.data, self._runtime_data.calculated_sensor_map.data)
+                for key, value in data.items()
+                if key in tou_keys
+            }
+
+            _LOGGER.debug(
+                "Updates prepared: %d entries: %s",
+                len(updates),
+                list(updates),
+            )
+
+            # Publish the partial update, preserving all other coordinator data.
+            self._publish_partial_update(updates)
+
+            _LOGGER.debug("Refreshed %d Time of Use entities", len(updates))
+            return True

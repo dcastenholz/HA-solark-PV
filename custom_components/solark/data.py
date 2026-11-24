@@ -13,7 +13,8 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import EntityDescription
 
 from .config.config_data import ConfigData
-from .const import ATTR_MANUFACTURER, DOMAIN
+from .config.config_schema import CONF_OPTION_MAX_REGISTERS_PER_READ
+from .const import ATTR_MANUFACTURER, DEFAULT_MAX_REGISTERS_PER_READ, DOMAIN
 from .coordinator.coordinator_data import CoordinatorData
 from .coordinator.coordinator_metrics import CoordinatorMetrics
 from .coordinator.coordinator_metrics_storage import MetricsStorage
@@ -24,6 +25,8 @@ from .modbus.modbus_client import SolArkModbusClient
 from .modbus.modbus_config import ModbusConfig
 
 if TYPE_CHECKING:
+    from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+
     from .coordinator import SolArkCoordinator
     from .maps.solark_sensor_map import SolArkSensorMap
 
@@ -53,6 +56,7 @@ class SolArkData:
     last_data_updated: CoordinatorData
 
     _coordinator: Optional["SolArkCoordinator"] = None
+    sensor_add_entities: AddConfigEntryEntitiesCallback | None = None
 
     serial_number: str = ""
 
@@ -63,6 +67,8 @@ class SolArkData:
         self.hass = hass
         self.config_entry = entry
         self.config_entry.runtime_data = self
+
+        self.sensor_add_entities = None
 
         # ---- config / maps ----
         self.config_data = ConfigData.from_storage_data(self.config_entry)
@@ -79,7 +85,11 @@ class SolArkData:
 
         # ---- modbus ----
         self.modbus_config = ModbusConfig(self.config_data)
-        self.modbus_client = SolArkModbusClient(self.modbus_config, self.register_map)
+        self.modbus_client = SolArkModbusClient(
+            self.modbus_config,
+            self.register_map,
+            entry.options.get(CONF_OPTION_MAX_REGISTERS_PER_READ, DEFAULT_MAX_REGISTERS_PER_READ),
+        )
 
         # ---- metrics (must exist before storage restore) ----
         self.coordinator_metrics = CoordinatorMetrics()

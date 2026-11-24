@@ -5,6 +5,7 @@ from homeassistant.config_entries import ConfigEntry
 from ..config.config_schema import CONF_OPTION_READ_TIME_OF_USE_REGISTERS
 from ..entry_map.base_entry import BaseEntry
 from ..entry_map.base_map import BaseMap
+from ..entry_map.register_range import RegisterRange
 from ..helpers.entity_description_helper import EntityDescriptionHelper
 from ..maps.solark_metrics_map import SolArkMetricsMap
 from ..maps.solark_register_map import SolArkRegisterMap
@@ -43,6 +44,7 @@ class BaseEntryList(list[BaseEntry]):
         SolArkMetricsMap.UPDATE_SUCCESSFUL_COUNT,
     ]
 
+    # TODO - Get rid of old TOU unused lists.
     _TOU_REGISTER_TYPES = ("TIME", "POWER", "VOLTAGE", "SOC", "CHARGE_SELL")
     _TOU_DAYS = (
         "MONDAY",
@@ -61,6 +63,22 @@ class BaseEntryList(list[BaseEntry]):
         SolArkSensorMap.TIMEOFUSE_ENABLED,
         *[getattr(SolArkSensorMap, f"TIMEOFUSE_ENABLED_{day}") for day in _TOU_DAYS],
     ]
+
+    TIME_OF_USE_REGISTER_RANGE = RegisterRange(
+        start=SolArkRegisterMap.TIMEOFUSE_ENABLED_RAW,
+        finish=SolArkRegisterMap.TIMEOFUSE_6_CHARGE_SELL,
+    )
+
+    READ_REALTIME_REGISTER_RANGES: tuple[RegisterRange, ...] = (
+        RegisterRange(SolArkRegisterMap.INFO_MPPT_PHASE_COUNTS_RAW, SolArkRegisterMap.SYSTEM_TIME_MS_RAW),
+        RegisterRange(SolArkRegisterMap.DAILYINV_E, SolArkRegisterMap.ACHSTempC),
+        RegisterRange(SolArkRegisterMap.TOTALINV_E, SolArkRegisterMap.PV3_C),
+        RegisterRange(SolArkRegisterMap.GRIDL1N_V, SolArkRegisterMap.GEN_FREQ),
+        RegisterRange.single(SolArkRegisterMap.BATT_MEASURE_MODE_RAW),
+        RegisterRange.single(SolArkRegisterMap.BATT_CHARGE_CURRENT_LIMIT),
+        RegisterRange(SolArkRegisterMap.TIMEOFUSE_ENABLED_RAW, SolArkRegisterMap.TIMEOFUSE_6_CHARGE_SELL),
+        RegisterRange(SolArkRegisterMap.BMS_CHARGING_VOLTAGE, SolArkRegisterMap.BMS_TEMP),
+    )
 
     @staticmethod
     def _set_enabled_by_default(entries: list[BaseEntry], enabled: bool) -> None:

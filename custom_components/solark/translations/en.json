@@ -76,6 +76,9 @@
       },
       "enable_register_writes": {
         "name": "Enable Writing to Registers"
+      },
+      "enable_extended_data_metrics": {
+        "name": "Enable Extended Data Metrics"
       }
     },
     "number": {
@@ -90,7 +93,8 @@
         "data": {
           "max_registers_per_read": "Maximum registers per Modbus read",
           "read_time_of_use_registers": "Read Time of Use Entities",
-          "enable_register_writes": "Enable Writing to Registers"
+          "enable_register_writes": "Enable Writing to Registers",
+          "enable_extended_data_metrics": "Enable Extended Data Metrics"
         }
       }
     }
