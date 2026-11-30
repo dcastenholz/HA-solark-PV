@@ -19,6 +19,7 @@ from .coordinator.coordinator_data import CoordinatorData
 from .coordinator.coordinator_metrics import CoordinatorMetrics
 from .coordinator.coordinator_metrics_storage import MetricsStorage
 from .entry_map.base_map import BaseMap
+from .helpers.entity_registry_helper import EntityRegistryHelper
 from .maps.solark_metrics_map import SolArkMetricsMap
 from .maps.solark_register_map import SolArkRegisterMap
 from .modbus.modbus_client import SolArkModbusClient
@@ -52,6 +53,8 @@ class SolArkData:
 
     entry_maps: List[BaseMap]
 
+    entity_registry_helper: EntityRegistryHelper
+
     previous_data_updated: CoordinatorData
     last_data_updated: CoordinatorData
 
@@ -62,7 +65,7 @@ class SolArkData:
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         """Initialize runtime data for a config entry."""
-        from .maps.solark_sensor_map import SolArkSensorMap
+        from .maps.solark_sensor_map import SolArkSensorMap  # pylint: disable=import-outside-toplevel
 
         self.hass = hass
         self.config_entry = entry
@@ -73,6 +76,7 @@ class SolArkData:
         # ---- config / maps ----
         self.config_data = ConfigData.from_storage_data(self.config_entry)
 
+        self.entity_registry_helper = EntityRegistryHelper(self)
         self.register_map = SolArkRegisterMap(self)
         self.calculated_sensor_map = SolArkSensorMap(self)
         self.metrics_map = SolArkMetricsMap(self)

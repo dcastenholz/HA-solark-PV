@@ -80,11 +80,7 @@ class SolArkSensorEntity(SensorEntity, ABC):
     All sensor classes used in a SensorMap must inherit from this.
     """
 
-    def __init__(
-        self,
-        runtime_data: SolArkData,
-        description: SolArkSensorEntityDescription,
-    ) -> None:
+    def __init__(self, runtime_data: SolArkData, description: SolArkSensorEntityDescription) -> None:
         """Initialize the sensor entity."""
         self.runtime_data = runtime_data
         self.entity_description: SolArkSensorEntityDescription = description
@@ -92,6 +88,12 @@ class SolArkSensorEntity(SensorEntity, ABC):
         if description.key.startswith("timeofuse_"):
             self._attr_entity_registry_enabled_default = runtime_data.config_entry.options.get(
                 CONF_OPTION_READ_TIME_OF_USE_REGISTERS, False
+            )
+
+            _LOGGER.warning(
+                "TOU constructor: %s enabled_default=%s",
+                description.key,
+                self._attr_entity_registry_enabled_default,
             )
 
         self._attr_name = f"{runtime_data.name} {description.name_prefix}{description.name}"

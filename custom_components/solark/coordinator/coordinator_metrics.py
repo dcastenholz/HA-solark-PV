@@ -9,10 +9,12 @@ _LOGGER = logging.getLogger(__name__)
 
 F = TypeVar("F", bound=Callable[..., Any])
 
+
 def metric(func: F) -> F:
     """Mark a method as a coordinator metric. This allows it to be used in a metrics sensor."""
     func._is_metric = True  # mark method
     return func
+
 
 class ReturnedDataType(StrEnum):
     """Type of data set returned by the coordinator."""
@@ -39,7 +41,7 @@ class CoordinatorMetrics:
 
         self._last_data_reading_timestamp: datetime | None = None
         self._last_data_read_timestamp: datetime | None = None
-        self._last_data_read_failed_timestamp =  None
+        self._last_data_read_failed_timestamp = None
 
         self._last_data_updating_timestamp: datetime | None = None
         self._last_data_updated_timestamp: datetime | None = None
@@ -59,18 +61,18 @@ class CoordinatorMetrics:
     # Update data lifecycle events
     # ----------------------------------
     def on_startup(self):
-        '''Record the initialization of the coordinator and do any initialization'''
+        """Record the initialization of the coordinator and do any initialization"""
         self._last_startup_timestamp = datetime.now()
         return
 
     def on_data_updating(self):
-        '''Record the start of the data update cycle and do any initialization'''
+        """Record the start of the data update cycle and do any initialization"""
         self._data_updating_count += 1
         self._last_data_updating_timestamp = datetime.now()
         return
 
     def on_data_reading(self):
-        '''Record the start of a modbus data read'''
+        """Record the start of a modbus data read"""
         self._last_data_reading_timestamp = datetime.now()
         return
 
@@ -95,30 +97,30 @@ class CoordinatorMetrics:
             self._on_data_update_failed()
 
     def on_return_realtime_data(self):
-        '''Record the return of stale data'''
+        """Record the return of stale data"""
         self._last_returned_data_type = ReturnedDataType.REALTIME_DATA
         return
 
     def on_return_recent_cached_data(self):
-        '''Record the return of stale data'''
+        """Record the return of stale data"""
         self._last_return_stale_data = datetime.now()
         self._last_returned_data_type = ReturnedDataType.RECENT_DATA
         return
 
     def on_return_no_recent_cached_data(self):
-        '''Record the return of stale data'''
+        """Record the return of stale data"""
         self._last_return_stale_data = datetime.now()
         self._last_returned_data_type = ReturnedDataType.RECENT_DATA
         return
 
     def on_return_no_cached_data(self):
-        '''Record the return of no data'''
+        """Record the return of no data"""
         self._last_return_no_data_timestamp = datetime.now()
         self._last_returned_data_type = ReturnedDataType.NO_DATA
         return
 
     def on_shutdown(self):
-        '''Record the shutdown of the coordinator'''
+        """Record the shutdown of the coordinator"""
         self._last_shutdown_timestamp = datetime.now()
         return
 
@@ -127,31 +129,31 @@ class CoordinatorMetrics:
     # ----------------------------------
     @metric
     def data_updating_count(self) -> int:
-        '''The number of update attempts since the coordinator was started.
+        """The number of update attempts since the coordinator was started.
         Enabling a disabled sensor in the UI will cause the coordinator to reload,
-        causing a reset of this counter.'''
+        causing a reset of this counter."""
         return self._data_updating_count
 
     @metric
     def data_updated_count(self) -> int:
-        '''The number of successful update results since the coordinator was started.
+        """The number of successful update results since the coordinator was started.
         Enabling a disabled sensor in the UI will cause the coordinator to reload,
-        causing a reset of this counter.'''
+        causing a reset of this counter."""
         return self._data_updated_count
 
     @metric
     def data_update_failed_count(self) -> int:
-        '''The number of unsuccessful update results since the coordinator was started.
+        """The number of unsuccessful update results since the coordinator was started.
         Enabling a disabled sensor in the UI will cause the coordinator to reload,
-        causing a reset of this counter.'''
+        causing a reset of this counter."""
         return self._data_update_failed_count
 
     @metric
     def update_cnt(self) -> int:
-        '''For backwards compatibility.
+        """For backwards compatibility.
         The number of successful data updates since the coordinator was started.
         New underlying count property will not roll over under normal conditions.
-        This will prevent the appearance of a restart, when in fact, the counter has just rolled over.'''
+        This will prevent the appearance of a restart, when in fact, the counter has just rolled over."""
         return self._data_updated_count & 0xFFFF
 
     @metric
@@ -201,7 +203,7 @@ class CoordinatorMetrics:
 
     @metric
     def last_returned_data_type(self) -> str | None:
-        """Return the last data return type as a string."""
+        """Return the last data return type as a string. Data is realtime, recent cached, or no data."""
         return self._last_returned_data_type.value
 
     @metric
@@ -223,29 +225,30 @@ class CoordinatorMetrics:
             "data_updating_count": self._data_updating_count,
             "data_updated_count": self._data_updated_count,
             "data_update_failed_count": self._data_update_failed_count,
-
             "last_startup_timestamp": self._last_startup_timestamp.isoformat() if self._last_startup_timestamp else None,
             "last_shutdown_timestamp": self._last_shutdown_timestamp.isoformat() if self._last_shutdown_timestamp else None,
-
             "last_data_reading_timestamp": self._last_data_reading_timestamp.isoformat() if self._last_data_reading_timestamp else None,
             "last_data_read_timestamp": self._last_data_read_timestamp.isoformat() if self._last_data_read_timestamp else None,
-            "last_data_read_failed_timestamp": self._last_data_read_failed_timestamp.isoformat() if self._last_data_read_failed_timestamp else None,
-
+            "last_data_read_failed_timestamp": self._last_data_read_failed_timestamp.isoformat()
+            if self._last_data_read_failed_timestamp
+            else None,
             "last_data_updating_timestamp": self._last_data_updating_timestamp.isoformat() if self._last_data_updating_timestamp else None,
             "last_data_updated_timestamp": self._last_data_updated_timestamp.isoformat() if self._last_data_updated_timestamp else None,
-            "last_data_update_failed_timestamp": self._last_data_update_failed_timestamp.isoformat() if self._last_data_update_failed_timestamp else None,
-
+            "last_data_update_failed_timestamp": self._last_data_update_failed_timestamp.isoformat()
+            if self._last_data_update_failed_timestamp
+            else None,
             "last_data_read_result": self._last_data_read_result,
             "last_data_update_result": self._last_data_update_result,
-
             "last_return_stale_data": self._last_return_stale_data.isoformat() if self._last_return_stale_data else None,
-            "last_return_no_data_timestamp": self._last_return_no_data_timestamp.isoformat() if self._last_return_no_data_timestamp else None,
-
+            "last_return_no_data_timestamp": self._last_return_no_data_timestamp.isoformat()
+            if self._last_return_no_data_timestamp
+            else None,
             "last_returned_data_type": self._last_returned_data_type.value if self._last_returned_data_type else None,
         }
 
     def from_dict(self, data: dict) -> None:
         """Restore metrics from a dictionary."""
+
         def dt(v):
             return datetime.fromisoformat(v) if v else None
 
@@ -289,19 +292,19 @@ class CoordinatorMetrics:
         return self._last_data_update_failed_timestamp
 
     def _on_data_read(self):
-        '''Record the end of the successful modbus data read'''
+        """Record the end of the successful modbus data read"""
         self._last_data_read_timestamp = datetime.now()
         self._last_data_read_result = True
         return
 
     def _on_data_read_failed(self):
-        '''Record the end of the unsuccessful modbus data read'''
+        """Record the end of the unsuccessful modbus data read"""
         self._last_data_read_failed_timestamp = datetime.now()
         self._last_data_read_result = False
         return
 
     def _on_data_updated(self):
-        '''Record the end of the successful data update cycle'''
+        """Record the end of the successful data update cycle"""
         # Increment update counter
         self._data_updated_count += 1
         self._last_data_updated_timestamp = datetime.now()
@@ -316,7 +319,7 @@ class CoordinatorMetrics:
                 self._min_data_updated_duration = data_updated_timedelta
 
     def _on_data_update_failed(self):
-        '''Record the end of the unsuccessful data update cycle'''
+        """Record the end of the unsuccessful data update cycle"""
         # Increment update counter
         self._data_update_failed_count += 1
         self._last_data_update_failed_timestamp = datetime.now()

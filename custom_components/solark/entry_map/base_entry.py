@@ -135,10 +135,7 @@ class BaseEntry(Generic[TEntityDescription, TSensorValue], EntityDescriptionMixi
     def _get_numeric(self) -> NumericValue:
         if isinstance(self.sensor_value, (int, float)):
             return self.sensor_value
-        raise TypeError(
-            f"Non-numeric register_value for {self._entity_description.key}: "
-            f"{self.sensor_value}"
-        )
+        raise TypeError(f"Non-numeric register_value for {self._entity_description.key}: {self.sensor_value}")
 
     def __add__(self, other: Union[BaseEntry, NumericValue]) -> NumericValue:
         left = self._get_numeric()
@@ -190,12 +187,17 @@ class BaseRegisterEntry(Generic[TEntityDescription, TSensorValue], BaseEntry[TEn
     """
 
     address: int
+    enabled: bool = False
 
     def __init__(self, address: int, key: str, name: str, **kwargs) -> None:
         """Initialize a register-backed entry."""
         super().__init__(key, name, **kwargs)
 
         self.address = address
+
+    def unique_id(self, config_name: str) -> str:
+        """Return a unique ID for this entry."""
+        return f"{config_name}_{self.key}"
 
     @property
     @abstractmethod

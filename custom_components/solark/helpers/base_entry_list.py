@@ -5,79 +5,93 @@ from homeassistant.config_entries import ConfigEntry
 from ..config.config_schema import CONF_OPTION_READ_TIME_OF_USE_REGISTERS
 from ..entry_map.base_entry import BaseEntry
 from ..entry_map.base_map import BaseMap
+from ..entry_map.register_collection import RegisterCollection
 from ..entry_map.register_range import RegisterRange
 from ..helpers.entity_description_helper import EntityDescriptionHelper
 from ..maps.solark_metrics_map import SolArkMetricsMap
 from ..maps.solark_register_map import SolArkRegisterMap
 from ..maps.solark_sensor_map import SolArkSensorMap
 
+# Set the shared register map entries for the RegisterCollection class.
+# RegisterCollection.set_register_map(value for value in vars(SolArkRegisterMap).values() if isinstance(value, BaseRegisterEntry))
 
-class BaseEntryList(list[BaseEntry]):
+
+class BaseEntryList:
     """Collections of predefined map entries."""
 
-    ENABLED_BY_DEFAULT_CLASSIC: list[BaseEntry] = [
-        SolArkRegisterMap.DAILYINV_E,
-        SolArkRegisterMap.TOTALGRID_E,
-        SolArkRegisterMap.DAILYBATT_C_E,
-        SolArkRegisterMap.DAILYBATT_D_E,
-        SolArkRegisterMap.DAILYGRIDBUY_E,
-        SolArkRegisterMap.DAILYGRIDSELL_E,
-        SolArkRegisterMap.GRIDFREQ,
-        SolArkRegisterMap.DAILYLOAD_E,
-        SolArkRegisterMap.TOTALLOAD_E,
-        SolArkRegisterMap.TOTALINV_E,
-        SolArkRegisterMap.DAILYPV_E,
-        SolArkRegisterMap.INVL1L2_V,
-        SolArkRegisterMap.GEN_P,
-        SolArkRegisterMap.GRID_P,
-        SolArkRegisterMap.INVL1_P,
-        SolArkRegisterMap.INVL2_P,
-        SolArkRegisterMap.INV_P,
-        SolArkRegisterMap.LOAD_P,
-        SolArkRegisterMap.BATT_V,
-        SolArkRegisterMap.PV1_P,
-        SolArkRegisterMap.PV2_P,
-        SolArkRegisterMap.PV3_P,
-        SolArkRegisterMap.BATT_P,
-        SolArkRegisterMap.BATT_C,
-        SolArkSensorMap.FAULTMSG,
+    ENABLED_BY_DEFAULT_INVERTER_DATA: RegisterCollection = RegisterCollection(
+        ranges=[RegisterRange(SolArkRegisterMap.SN, SolArkRegisterMap.INFO_RATED_POWER)]
+    )  # R3 - R16
+
+    ENABLED_BY_DEFAULT_CLASSIC = RegisterCollection(
+        ranges=[
+            RegisterRange(SolArkRegisterMap.DAILYINV_E),  # R60
+            RegisterRange(SolArkRegisterMap.TOTALGRID_E),
+            RegisterRange(SolArkRegisterMap.DAILYBATT_C_E),
+            RegisterRange(SolArkRegisterMap.DAILYBATT_D_E),
+            RegisterRange(SolArkRegisterMap.DAILYGRIDBUY_E),
+            RegisterRange(SolArkRegisterMap.DAILYGRIDSELL_E),
+            RegisterRange(SolArkRegisterMap.GRIDFREQ),
+            RegisterRange(SolArkRegisterMap.DAILYLOAD_E),
+            RegisterRange(SolArkRegisterMap.TOTALLOAD_E),  # R85
+            RegisterRange(SolArkRegisterMap.TOTALINV_E),  # R96
+            RegisterRange(SolArkRegisterMap.DAILYPV_E),  # R108
+            RegisterRange(SolArkRegisterMap.INVL1L2_V),  # R156
+            RegisterRange(SolArkRegisterMap.GEN_P),
+            RegisterRange(SolArkRegisterMap.GRID_P),
+            RegisterRange(SolArkRegisterMap.INVL1_P),
+            RegisterRange(SolArkRegisterMap.INVL2_P),
+            RegisterRange(SolArkRegisterMap.INV_P),
+            RegisterRange(SolArkRegisterMap.LOAD_P),
+            RegisterRange(SolArkRegisterMap.BATT_V),
+            RegisterRange(SolArkRegisterMap.PV1_P),
+            RegisterRange(SolArkRegisterMap.PV2_P),
+            RegisterRange(SolArkRegisterMap.PV3_P),
+            RegisterRange(SolArkRegisterMap.BATT_P),
+            RegisterRange(SolArkRegisterMap.BATT_C),  # R191
+        ]
+    )
+
+    ENABLED_BY_DEFAULT_CLASSIC_NON_REGISTERS: list[BaseEntry] = [
         SolArkMetricsMap.UPDATE_SUCCESSFUL_COUNT,
+        SolArkSensorMap.FAULTMSG,
     ]
 
-    # TODO - Get rid of old TOU unused lists.
-    _TOU_REGISTER_TYPES = ("TIME", "POWER", "VOLTAGE", "SOC", "CHARGE_SELL")
-    _TOU_DAYS = (
-        "MONDAY",
-        "TUESDAY",
-        "WEDNESDAY",
-        "THURSDAY",
-        "FRIDAY",
-        "SATURDAY",
-        "SUNDAY",
-    )
-
-    # TODO - Make this an explicit list of entries.
-    ENABLED_BY_DEFAULT_TOU: list[BaseEntry] = [
-        SolArkRegisterMap.TIMEOFUSE_ENABLED_RAW,
-        *[getattr(SolArkRegisterMap, f"TIMEOFUSE_{slot}_{kind}") for kind in _TOU_REGISTER_TYPES for slot in range(1, 7)],
-        SolArkSensorMap.TIMEOFUSE_ENABLED,
-        *[getattr(SolArkSensorMap, f"TIMEOFUSE_ENABLED_{day}") for day in _TOU_DAYS],
+    METRICS_SENSORS: list[BaseEntry] = [
+        SolArkMetricsMap.UPDATE_ATTEMPT_COUNT,
+        SolArkMetricsMap.UPDATE_SUCCESSFUL_COUNT,
+        SolArkMetricsMap.UPDATE_FAILED_COUNT,
+        SolArkMetricsMap.READ_RESULT,
+        SolArkMetricsMap.UPDATE_RESULT,
+        SolArkMetricsMap.READ_DURATION,
+        SolArkMetricsMap.UPDATE_DURATION,
+        SolArkMetricsMap.READ_SUCCESSFUL_TIMESTAMP,
+        SolArkMetricsMap.UPDATE_SUCCESSFUL_TIMESTAMP,
+        SolArkMetricsMap.READ_FAILED_TIMESTAMP,
+        SolArkMetricsMap.UPDATE_FAILED_TIMESTAMP,
+        SolArkMetricsMap.UPDATE_RETURN_TYPE,
+        SolArkMetricsMap.MAX_DATA_UPDATE_DURATION,
+        SolArkMetricsMap.MIN_DATA_UPDATE_DURATION,
     ]
 
-    TIME_OF_USE_REGISTER_RANGE = RegisterRange(
-        start=SolArkRegisterMap.TIMEOFUSE_ENABLED_RAW,
-        finish=SolArkRegisterMap.TIMEOFUSE_6_CHARGE_SELL,
-    )
+    TIME_OF_USE_REGISTER_RANGE = RegisterRange(SolArkRegisterMap.TIMEOFUSE_1_TIME, SolArkRegisterMap.TIMEOFUSE_6_CHARGE_SELL)  # R250 - R279
 
-    READ_REALTIME_REGISTER_RANGES: tuple[RegisterRange, ...] = (
-        RegisterRange(SolArkRegisterMap.INFO_MPPT_PHASE_COUNTS_RAW, SolArkRegisterMap.SYSTEM_TIME_MS_RAW),
-        RegisterRange(SolArkRegisterMap.DAILYINV_E, SolArkRegisterMap.ACHSTempC),
-        RegisterRange(SolArkRegisterMap.TOTALINV_E, SolArkRegisterMap.PV3_C),
-        RegisterRange(SolArkRegisterMap.GRIDL1N_V, SolArkRegisterMap.GEN_FREQ),
-        RegisterRange.single(SolArkRegisterMap.BATT_MEASURE_MODE_RAW),
-        RegisterRange.single(SolArkRegisterMap.BATT_CHARGE_CURRENT_LIMIT),
-        RegisterRange(SolArkRegisterMap.TIMEOFUSE_ENABLED_RAW, SolArkRegisterMap.TIMEOFUSE_6_CHARGE_SELL),
-        RegisterRange(SolArkRegisterMap.BMS_CHARGING_VOLTAGE, SolArkRegisterMap.BMS_TEMP),
+    TIME_OF_USE_REGISTER_COLLECTION = RegisterCollection(ranges=[TIME_OF_USE_REGISTER_RANGE])
+
+    # These ranges are set up to read up to 125 registers per read which is the SolArk modbus max.
+    # They may be further broken down into smaller ranges if the user sets a lower max registers per read option.
+    READ_REALTIME_REGISTER_COLLECTION = RegisterCollection(
+        ranges=[
+            RegisterRange(SolArkRegisterMap.INFO_MPPT_PHASE_COUNTS_RAW, SolArkRegisterMap.SYSTEM_TIME_MS_RAW),  # R18 - R24
+            RegisterRange(SolArkRegisterMap.DAILYINV_E, SolArkRegisterMap.PV3_C),  # R60 - R114
+            # RegisterRange(SolArkRegisterMap.GRIDL1N_V, SolArkRegisterMap.GEN_FREQ),  # R150 - R196
+            # RegisterRange(SolArkRegisterMap.BATT_MEASURE_MODE_RAW),  # R213
+            # RegisterRange(SolArkRegisterMap.BATT_CHARGE_CURRENT_LIMIT),  # R230
+            # RegisterRange(SolArkRegisterMap.TIMEOFUSE_ENABLED_RAW),  # R248
+            RegisterRange(SolArkRegisterMap.GRIDL1N_V, SolArkRegisterMap.TIMEOFUSE_ENABLED_RAW),  # R150 - R248
+            TIME_OF_USE_REGISTER_RANGE,  # R250 - R279
+            RegisterRange(SolArkRegisterMap.BMS_CHARGING_VOLTAGE, SolArkRegisterMap.BMS_TEMP),  # R312 - R319
+        ]
     )
 
     @staticmethod
@@ -87,9 +101,12 @@ class BaseEntryList(list[BaseEntry]):
     @classmethod
     def set_config_enabled_by_default(cls, entry: ConfigEntry) -> None:
         """Set default enabled entities based on the user's options."""
+        cls._set_enabled_by_default(cls.ENABLED_BY_DEFAULT_INVERTER_DATA, True)
         cls._set_enabled_by_default(cls.ENABLED_BY_DEFAULT_CLASSIC, True)
+        cls._set_enabled_by_default(cls.ENABLED_BY_DEFAULT_CLASSIC_NON_REGISTERS, True)
+
         enable_tou = entry.options.get(CONF_OPTION_READ_TIME_OF_USE_REGISTERS, False)
-        cls._set_enabled_by_default(cls.ENABLED_BY_DEFAULT_TOU, enable_tou)
+        cls._set_enabled_by_default(cls.TIME_OF_USE_REGISTER_COLLECTION, enable_tou)
 
     @classmethod
     def set_map_enabled_by_default(cls, base_map: BaseMap) -> None:

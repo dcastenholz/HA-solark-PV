@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from abc import abstractmethod
+from typing import Any
+
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import _LOGGER, HomeAssistant
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.entity_registry import RegistryEntryDisabler, async_get
@@ -28,14 +31,14 @@ async def async_setup_entry(
     """Set up Sol-Ark configuration entities."""
     runtime_data: SolArkData = entry.runtime_data
 
-    switches = [
+    switches: list[SolArkOptionSwitch] = [
         SolArkTimeOfUseEnabledSwitch(entry, runtime_data.device_info),
         SolArkRegisterWritesEnabledSwitch(entry, runtime_data.device_info),
         SolArkExtendedDataMetricsEnabledSwitch(entry, runtime_data.device_info),
     ]
 
     for switch in switches:
-        switch.sync_entities(runtime_data, switch.is_on)
+        switch.sync_entities(switch.is_on)
 
     async_add_entities(switches)
 
@@ -52,9 +55,9 @@ class SolArkOptionSwitch(SolArkOptionEntityMixin, SwitchEntity):
 
     def __init__(self, entry: ConfigEntry, device_info) -> None:
         """Initialize the option switch."""
-        self._entry = entry
+        super().__init__(entry, device_info)
+
         self._attr_unique_id = f"{entry.entry_id}_{self.option_key}"
-        self._attr_device_info = device_info
         self._attr_translation_key = self.option_key
 
     @property
@@ -62,9 +65,23 @@ class SolArkOptionSwitch(SolArkOptionEntityMixin, SwitchEntity):
         """Return whether the option is enabled."""
         return self._entry.options.get(self.option_key, False)
 
+    async def async_after_option_changed(self, enabled: bool) -> None:
+        """Override to handle option changed."""
+
+    def sync_entities(self, enabled: bool) -> None:
+        """Synchronize entities affected by this option."""
+
+    def turn_on(self, **kwargs: Any) -> None:
+        """Turn the entity on."""
+        raise NotImplementedError
+
     async def async_turn_on(self, **kwargs) -> None:
         """Enable the option."""
         await self._set_enabled(True)
+
+    def turn_off(self, **kwargs: Any) -> None:
+        """Turn the entity off."""
+        raise NotImplementedError
 
     async def async_turn_off(self, **kwargs) -> None:
         """Disable the option."""
@@ -76,25 +93,17 @@ class SolArkOptionSwitch(SolArkOptionEntityMixin, SwitchEntity):
         old_value = self.is_on
         self._log_option_change(old_value, enabled)
 
-        self.sync_entities(self._entry.runtime_data, enabled)
-
         self.hass.config_entries.async_update_entry(
             self._entry,
             options={**self._entry.options, self.option_key: enabled},
         )
-        self.async_write_ha_state()
 
         if self.reload_after_edit:
             await self.hass.config_entries.async_reload(self._entry.entry_id)
         else:
             await self.async_after_option_changed(enabled)
 
-    async def async_after_option_changed(self, enabled: bool) -> None:
-        """Handle option changes that do not require an integration reload."""
-
-    @classmethod
-    def sync_entities(cls, runtime_data: SolArkData, enabled: bool) -> None:
-        """Sync entities affected by this option."""
+        self.async_write_ha_state()
 
 
 class SolArkTimeOfUseEnabledSwitch(SolArkOptionSwitch):
@@ -102,34 +111,30 @@ class SolArkTimeOfUseEnabledSwitch(SolArkOptionSwitch):
 
     option_key = CONF_OPTION_READ_TIME_OF_USE_REGISTERS
 
-    @classmethod
-    def sync_entities(cls, runtime_data: SolArkData, enabled: bool) -> None:
-        """Enable or disable every Time of Use entity for this config entry."""
-        entry = runtime_data.config_entry
-        registry = async_get(runtime_data.hass)
-        unique_ids = {f"{runtime_data.name}_{base_entry.key}" for base_entry in BaseEntryList.ENABLED_BY_DEFAULT_TOU}
-        disabled_by = None if enabled else RegistryEntryDisabler.INTEGRATION
-
-        for entity in registry.entities.values():
-            if (
-                entity.config_entry_id == entry.entry_id
-                and entity.unique_id in unique_ids
-                and entity.disabled_by in (None, RegistryEntryDisabler.INTEGRATION)
-            ):
-                registry.async_update_entity(
-                    entity.entity_id,
-                    disabled_by=disabled_by,
-                )
-
     async def async_after_option_changed(self, enabled: bool) -> None:
         """Refresh Time of Use registers when enabled."""
+
+        runtime_data = self.runtime_data
+
+        self.sync_entities(enabled)
+
         if enabled:
-            await self._entry.runtime_data.coordinator.async_refresh_time_of_use_registers()
+            await runtime_data.coordinator.async_refresh_time_of_use_registers()
 
             add_sensor_entities(
-                self._entry.runtime_data,
-                {entry.key for entry in BaseEntryList.ENABLED_BY_DEFAULT_TOU},
+                runtime_data,
+                {entry.key for entry in BaseEntryList.TIME_OF_USE_REGISTER_COLLECTION},
             )
+
+    def sync_entities(self, enabled: bool) -> None:
+        """Enable or disable every Time of Use entity for this config entry."""
+
+        _LOGGER.debug(
+            "sync_entities called with enabled = %s",
+            enabled,
+        )
+
+        self.runtime_data.entity_registry_helper.set_or_clear_entities_enabled(BaseEntryList.TIME_OF_USE_REGISTER_COLLECTION, enabled)
 
 
 class SolArkRegisterWritesEnabledSwitch(SolArkOptionSwitch):
@@ -142,3 +147,21 @@ class SolArkExtendedDataMetricsEnabledSwitch(SolArkOptionSwitch):
     """Control whether extended data metrics are enabled."""
 
     option_key = CONF_OPTION_ENABLE_EXTENDED_DATA_METRICS
+
+    async def async_after_option_changed(self, enabled: bool) -> None:
+        """Refresh Time of Use registers when enabled."""
+
+        runtime_data = self.runtime_data
+
+        self.sync_entities(enabled)
+
+        if enabled:
+            add_sensor_entities(
+                runtime_data,
+                {entry.key for entry in BaseEntryList.METRICS_SENSORS},
+            )
+
+    def sync_entities(self, enabled: bool) -> None:
+        """Enable or disable every Data Metrics entity for this config entry."""
+
+        self.runtime_data.entity_registry_helper.set_or_clear_entities_enabled(BaseEntryList.METRICS_SENSORS, enabled)

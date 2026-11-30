@@ -8,7 +8,8 @@ from ..entry_map.sensor_map import SensorMap
 
 _LOGGER = logging.getLogger(__name__)
 
-class CoordinatorMapProcessor():
+
+class CoordinatorMapProcessor:
     """Run post-processing pipelines for SolArk maps."""
 
     register_maps: list[RegisterMap]
@@ -29,24 +30,33 @@ class CoordinatorMapProcessor():
         # Process the register map first, as the calculated sensor map may depend on values from the register map.
         pipeline_ok = True
         try:
-            for map in self.register_maps:
+            for register_map in self.register_maps:
                 # Post-process the register map entries after reading the raw values from the inverter.
                 # TODO - Handle case where the dependency registers were not read. Value is None
-                for entry in map:
-                    entry.process_sensor_value(map.runtime_data)
+                for entry in register_map:
+                    entry.process_sensor_value(register_map.runtime_data)
+
+                _LOGGER.debug("Post-processing completed: register entries=%d", len(register_map.data))
+
         except Exception as e:
             pipeline_ok = False
-            _LOGGER.exception("Unexpected error setting register values: %s", e)
+            _LOGGER.exception("Unexpected error post-processing register map: %s", e)
 
         # Post-process the calculated sensor map entries after processing the register map, as they may depend on values from the register map.
         if pipeline_ok:
             try:
-                for map in self.sensor_maps:
-                    for entry in map:
-                        entry.process_sensor_value(map.runtime_data)
+                for sensor_map in self.sensor_maps:
+                    for entry in sensor_map:
+                        entry.process_sensor_value(sensor_map.runtime_data)
+
+                _LOGGER.debug(
+                    "Post-processing completed: calculated sensor entries=%d",
+                    len(sensor_map.data),
+                )
+
             except Exception as e:
                 pipeline_ok = False
-                _LOGGER.exception("Unexpected error post processing sensor map data: %s", e)
+                _LOGGER.exception("Unexpected error post-processing calculated sensor map: %s", e)
 
         return pipeline_ok
 

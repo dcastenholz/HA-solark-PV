@@ -19,11 +19,10 @@ from pymodbus.exceptions import ConnectionException, ModbusException, ModbusIOEx
 from ..config.config_connection_type import ConnectionType
 from ..entry_map.base_entry import BaseRegisterEntry
 from ..entry_map.binary_sensor_entry import RegisterBoolEntry
+from ..entry_map.register_collection import RegisterCollection
 from ..entry_map.register_entry import DataType, RegisterNumericEntry, StringEntry
 from ..entry_map.register_range import RegisterRange
-from ..helpers.base_entry_list import BaseEntryList
 from ..maps.solark_register_map import SolArkRegisterMap
-from ..register_value_types import SensorValue
 from .binary_payload_decoder import BinaryPayloadDecoder
 from .modbus_config import ModbusConfig
 from .pymodbus_wrapper import ModbusClientWrapper, ModbusResponse, ModbusResponseError
@@ -79,16 +78,16 @@ class SolArkModbusClient:
 
         self._connected = True
 
-    def read_modbus_inverter_data(self) -> bool:
-        """Read the static inverter data from the inverter and store the results in the register map."""
+    # def read_modbus_inverter_data(self) -> bool:
+    #     """Read the static inverter data from the inverter and store the results in the register map."""
 
-        # TODO - Move this to a static data list and read once and save values.
-        self._process_register_range(RegisterRange(self._register_map.SN, self._register_map.INFO_RATED_POWER))  # R5 - R16
+    #     # TODO - Move this to a static data list and read once and save values.
+    #     self._process_register_range(RegisterRange(self._register_map.SN, self._register_map.INFO_RATED_POWER))  # R5 - R16
 
-        if self._register_map.is_error():
-            _LOGGER.error("Reading inverter data failed!")
+    #     if self._register_map.is_error():
+    #         _LOGGER.error("Reading inverter data failed!")
 
-        return not self._register_map.is_error()
+    #     return not self._register_map.is_error()
 
     # def read_modbus_realtime_data(self) -> bool:
     #     """Read the real-time data from the inverter and store the results in the register map."""
@@ -123,53 +122,67 @@ class SolArkModbusClient:
 
     #     return not self._register_map.is_error()
 
-    def read_modbus_realtime_data(self) -> bool:
+    # def read_modbus_realtime_data(self) -> bool:
+    #     """Read the real-time data from the inverter and store the results in the register map."""
+
+    #     for register_range in BaseEntryList.READ_REALTIME_REGISTER_COLLECTION.get_read_ranges(self.max_registers_per_read):
+    #         self._process_register_range(register_range)
+
+    #         if self._register_map.is_error():
+    #             return False
+
+    #     return not self._register_map.is_error()
+
+    # TODO - Remove if unused.
+    # def read_register_entry(self, entry: BaseRegisterEntry) -> dict[str, SensorValue]:
+    #     """Read one register-map entry and return its processed value."""
+    #     self._register_map.init()
+    #     self._process_register_range(RegisterRange(entry))
+
+    #     if self._register_map.is_error() or entry.sensor_value is None:
+    #         return {}
+
+    #     entry.process_sensor_value(self._register_map.runtime_data)
+
+    #     if entry.sensor_value is None:
+    #         return {}
+
+    #     return {entry.key: entry.sensor_value}
+
+    def read_register_collection(self, register_collection: RegisterCollection, enabled_entries: list[BaseRegisterEntry]) -> bool:
         """Read the real-time data from the inverter and store the results in the register map."""
 
-        for register_range in BaseEntryList.READ_REALTIME_REGISTER_RANGES:
-            self._process_register_range(register_range)
+        for register_range in register_collection.get_read_ranges(self.max_registers_per_read, enabled_entries):
+            self._read_modbus_register_range(register_range)
 
             if self._register_map.is_error():
                 return False
 
         return not self._register_map.is_error()
 
-    # TODO - Remove if unused.
-    def read_register_entry(self, entry: BaseRegisterEntry) -> dict[str, SensorValue]:
-        """Read one register-map entry and return its processed value."""
-        self._register_map.init()
-        self._process_register_range(RegisterRange.single(entry))
-
-        if self._register_map.is_error() or entry.sensor_value is None:
-            return {}
-
-        entry.process_sensor_value(self._register_map.runtime_data)
-
-        if entry.sensor_value is None:
-            return {}
-
-        return {entry.key: entry.sensor_value}
-
-    def read_modbus_register_range(self, register_range: RegisterRange) -> bool:
+    def _read_modbus_register_range(self, register_range: RegisterRange) -> bool:
         """Read and decode a specific range of holding registers."""
 
         address: int = register_range.start.address
-        count: int = register_range.count
+        register_count: int = register_range.register_count
 
-        if count < 1 or count > MAX_READ_REGISTER_COUNT:
-            raise ValueError(f"Register count must be between 1 and {MAX_READ_REGISTER_COUNT}")
+        if register_count < 1 or register_count > MAX_READ_REGISTER_COUNT:
+            raise ValueError(f"Register count ({register_count}) must be between 1 and {MAX_READ_REGISTER_COUNT}")
 
         with self._lock:
-            response = self._read_holding_registers(
-                address=address,
-                count=count,
+            _LOGGER.debug(
+                "Reading register range %d-%d (count=%d) from inverter",
+                address,
+                address + register_count - 1,
+                register_count,
             )
+            response = self._read_holding_registers(address=address, count=register_count)
 
             if response.is_error:
                 _LOGGER.error(
                     "Reading register range %d-%d failed!",
                     address,
-                    address + count - 1,
+                    address + register_count - 1,
                 )
                 self._register_map.set_error()
                 return False
@@ -183,45 +196,45 @@ class SolArkModbusClient:
 
         return not self._register_map.is_error()
 
-    def _process_register_range(self, register_range: RegisterRange) -> None:
-        """Read holding registers in configured-size chunks and decode the range."""
+    # def _process_register_range(self, register_range: RegisterRange) -> None:
+    #     """Read holding registers in configured-size chunks and decode the range."""
 
-        start_register = register_range.start
-        finish_register = register_range.finish
+    #     start_register = register_range.start
+    #     finish_register = register_range.finish
 
-        register_count = finish_register.address + finish_register.register_length - start_register.address
+    #     register_count = finish_register.address + finish_register.register_length - start_register.address
 
-        if register_count < 1 or register_count > MAX_READ_REGISTER_COUNT:
-            raise ValueError(f"Register count must be between 1 and {MAX_READ_REGISTER_COUNT}")
+    #     if register_count < MIN_MAX_REGISTERS_PER_READ or register_count > MAX_READ_REGISTER_COUNT:
+    #         raise ValueError(f"Register count must be between {MIN_MAX_REGISTERS_PER_READ} and {MAX_READ_REGISTER_COUNT}")
 
-        max_registers_per_read = max(1, min(int(self.max_registers_per_read), MAX_READ_REGISTER_COUNT))
-        last_address = start_register.address + register_count - 1
-        registers: list[int] = []
+    #     max_registers_per_read = max(MIN_MAX_REGISTERS_PER_READ, min(int(self.max_registers_per_read), MAX_READ_REGISTER_COUNT))
+    #     last_address = start_register.address + register_count - 1
+    #     registers: list[int] = []
 
-        with self._lock:
-            for address in range(start_register.address, last_address + 1, max_registers_per_read):
-                count = min(max_registers_per_read, last_address - address + 1)
+    #     with self._lock:
+    #         for address in range(start_register.address, last_address + 1, max_registers_per_read):
+    #             count = min(max_registers_per_read, last_address - address + 1)
 
-                response = self._read_holding_registers(address=address, count=count)
-                if response.is_error:
-                    _LOGGER.error("Processing registers %d-%d failed!", address, address + count - 1)
-                    self._register_map.set_error()
-                    return
+    #             response = self._read_holding_registers(address=address, count=count)
+    #             if response.is_error:
+    #                 _LOGGER.error("Processing registers %d-%d failed!", address, address + count - 1)
+    #                 self._register_map.set_error()
+    #                 return
 
-                registers.extend(response.registers)
+    #             registers.extend(response.registers)
 
-            try:
-                decoder = BinaryPayloadDecoder(registers)
-                entries = self._register_map.entries_register_read_in_range(start_register, finish_register)
-                self._decode_register_map_entries(decoder, entries)
-            except Exception as exc:
-                _LOGGER.exception(
-                    "Unexpected error decoding registers %d-%d: %s",
-                    start_register.address,
-                    last_address,
-                    exc,
-                )
-                self._register_map.set_error()
+    #         try:
+    #             decoder = BinaryPayloadDecoder(registers)
+    #             entries = self._register_map.entries_register_read_in_range(start_register, finish_register)
+    #             self._decode_register_map_entries(decoder, entries)
+    #         except Exception as exc:
+    #             _LOGGER.exception(
+    #                 "Unexpected error decoding registers %d-%d: %s",
+    #                 start_register.address,
+    #                 last_address,
+    #                 exc,
+    #             )
+    #             self._register_map.set_error()
 
     def _decode_register_map_entries(self, decoder: BinaryPayloadDecoder, entries: Iterator[BaseRegisterEntry]) -> None:
         """Decode the Modbus response registers and update the register map entries with the decoded values."""

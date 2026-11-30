@@ -7,6 +7,7 @@ from homeassistant.const import (
 )
 
 from .._sensor.sensor_entity_description import NativeUnit
+from ..entry_map.base_entry import BaseRegisterEntry
 from ..entry_map.register_entry import (
     BatteryCurrentEntry,
     BatteryVoltageEntry,
@@ -84,8 +85,8 @@ class SolArkRegisterMap(RegisterMap):
     TOTALGRIDSELL_E = EnergyTotalIncreasingEntry(address=81, key="totalsell_e", name="Total Grid Sell Energy", data_type=DataType.UINT32)
     DAILYLOAD_E = EnergyTotalIncreasingEntry(address=84, key="dailyload_e", name="Daily Load Energy", data_type=DataType.UINT16)
     TOTALLOAD_E = EnergyTotalIncreasingEntry(address=85, key="totalload_e", name="Total Load Energy", data_type=DataType.UINT32)
-    DCHSTempC = TemperatureEntry(address=90, key="dchstempc", name="DC Heatsink Temperature")
-    ACHSTempC = TemperatureEntry(address=91, key="achstempc", name="AC Heatsink Temperature")
+    DCHS_TEMPC = TemperatureEntry(address=90, key="dchstempc", name="DC Heatsink Temperature")
+    ACHS_TEMPC = TemperatureEntry(address=91, key="achstempc", name="AC Heatsink Temperature")
     # TODO - The keys for some registers are very misleading. Review and rename, handling history.
     TOTALINV_E = EnergyEntry(address=96, key="totalinv_e", name="Total PV Energy", data_type=DataType.INT32)
     FAULT_INFO_RAW = RawInfoEntry(
@@ -116,8 +117,8 @@ class SolArkRegisterMap(RegisterMap):
     INVL1N_V = GridVoltageEntry(address=154, key="invl1n_v", name="Inverter L1-N Voltage")
     INVL2N_V = GridVoltageEntry(address=155, key="invl2n_v", name="Inverter L2-N Voltage")
     INVL1L2_V = GridVoltageEntry(address=156, key="invl1l2_v", name="Inverter L1-L2 Voltage")
-    LOADL1_V = GridVoltageEntry(address=157, key="loadl1n_v", name="Load L1-N Voltage")
-    LOADL2_V = GridVoltageEntry(address=158, key="loadl2n_v", name="Load L2-N Voltage")
+    LOADL1N_V = GridVoltageEntry(address=157, key="loadl1n_v", name="Load L1-N Voltage")
+    LOADL2N_V = GridVoltageEntry(address=158, key="loadl2n_v", name="Load L2-N Voltage")
 
     GRIDL1_C = CurrentEntry(address=160, key="gridl1_c", name="Grid L1 Current", icon="mdi:current-ac")
     GRIDL2_C = CurrentEntry(address=161, key="gridl2_c", name="Grid L2 Current", icon="mdi:current-ac")
@@ -166,6 +167,7 @@ class SolArkRegisterMap(RegisterMap):
     BATT_MEASURE_MODE_RAW = RawValueEntry(
         address=213, key="batt_measure_mode_raw", name="Battery Measurement Mode Raw Value", data_type=DataType.UINT16
     )
+    # TODO - Add 214 to 232
     BATT_CHARGE_CURRENT_LIMIT = BatteryCurrentEntry(
         address=230, key="battery_charge_current_limit", name="Battery Charge Current Limit", data_type=DataType.UINT16
     )
@@ -224,3 +226,6 @@ class SolArkRegisterMap(RegisterMap):
     BMS_CURRENT = BatteryCurrentEntry(address=318, key="bms_current", data_type=DataType.INT16, name="BMS Current")
     BMS_TEMP = TemperatureEntry(address=319, key="bms_temp", name="BMS Temperature")
     # TODO - Add 320-325
+
+    # MUST be LAST
+    ALL_REGISTER_ENTRIES = tuple(value for value in vars().values() if isinstance(value, BaseRegisterEntry))
