@@ -9,12 +9,12 @@ from typing import Any
 
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
+from .._entity_description.register_value_types import SensorValue
 from ..config.config_schema import CONF_OPTION_READ_TIME_OF_USE_REGISTERS
 from ..data import SolArkData
 from ..helpers.base_entry_list import BaseEntryList
 from ..helpers.entity_registry_helper import EntityRegistryHelper
 from ..modbus.modbus_client import SolArkModbusClient
-from ..register_value_types import SensorValue
 from .coordinator_data import CoordinatorData
 from .coordinator_map_processor import CoordinatorMapProcessor
 from .coordinator_metrics import CoordinatorMetrics

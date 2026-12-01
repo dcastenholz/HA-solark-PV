@@ -1,6 +1,6 @@
 from typing import Any, Generic
 
-from ..register_value_types import EntityDescriptionFactory, TEntityDescription, TSensorValue
+from .register_value_types import EntityDescriptionFactory, TEntityDescription, TSensorValue
 
 
 class EntityDescriptionMixin(Generic[TEntityDescription, TSensorValue]):

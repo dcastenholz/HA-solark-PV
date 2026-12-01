@@ -16,11 +16,11 @@ from homeassistant.const import (
 )
 from typing_extensions import Unpack
 
+from .._entity_description.register_value_types import TSensorValue
 from .._sensor.sensor_class import SensorClass
 from .._sensor.sensor_entity_description import NativeUnit, SolArkSensorEntityDescription
 from .._sensor.sensor_mixin import SensorMixin
 from ..entry_map.base_entry import BaseRegisterEntry
-from ..register_value_types import TSensorValue
 
 if TYPE_CHECKING:
     from ..data import SolArkData
@@ -68,9 +68,7 @@ class RegisterEntryOptional(TypedDict, total=False):
 # ----------------------------------
 # Register Entry
 # ----------------------------------
-class BaseRegisterSensorEntry(
-    Generic[TSensorValue], BaseRegisterEntry[SolArkSensorEntityDescription, TSensorValue], SensorMixin[TSensorValue], ABC
-):
+class BaseRegisterSensorEntry(Generic[TSensorValue], BaseRegisterEntry[SolArkSensorEntityDescription, TSensorValue], SensorMixin[TSensorValue], ABC):
     """
     BaseRegisterSensorEntry[TSensorValue]
 
@@ -98,9 +96,7 @@ class RegisterNumericEntry(Generic[TSensorValue], BaseRegisterSensorEntry[TSenso
 
     data_type: DataType
 
-    def __init__(
-        self, address: int, key: str, name: str, data_type: DataType = DataType.INT16, **kwargs: Unpack[RegisterEntryOptional]
-    ) -> None:
+    def __init__(self, address: int, key: str, name: str, data_type: DataType = DataType.INT16, **kwargs: Unpack[RegisterEntryOptional]) -> None:
         """Initialize a numeric register entry."""
         super().__init__(address, key, name, **kwargs)
 
@@ -126,9 +122,7 @@ class RegisterIntEntry(RegisterNumericEntry[int]):
             logic for setting base value and sensor value
     """
 
-    def __init__(
-        self, address: int, key: str, name: str, data_type: DataType = DataType.INT16, **kwargs: Unpack[RegisterEntryOptional]
-    ) -> None:
+    def __init__(self, address: int, key: str, name: str, data_type: DataType = DataType.INT16, **kwargs: Unpack[RegisterEntryOptional]) -> None:
         """Initialize an integer register entry."""
         super().__init__(address, key, name, data_type, **kwargs)
 
@@ -151,9 +145,7 @@ class RegisterFloatEntry(RegisterNumericEntry[float]):
         "scale": 1.0,
     }
 
-    def __init__(
-        self, address: int, key: str, name: str, data_type: DataType = DataType.INT16, **kwargs: Unpack[RegisterEntryOptional]
-    ) -> None:
+    def __init__(self, address: int, key: str, name: str, data_type: DataType = DataType.INT16, **kwargs: Unpack[RegisterEntryOptional]) -> None:
         """Initialize a floating-point register entry."""
         super().__init__(address, key, name, data_type, **kwargs)
 

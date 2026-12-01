@@ -31,8 +31,10 @@ TMappedSensorValue = TypeVar("TMappedSensorValue", int, str, bool)
 
 EntryT_contra = TypeVar("EntryT_contra", bound=type[Any], contravariant=True)
 
+
 class EntityDescriptionFactory(Protocol, Generic[TEntityDescription_co, EntryT_contra]):
     """Protocol for factory that creates entity descriptions from entry options."""
+
     @classmethod
     def from_kwargs(
         cls,
@@ -41,7 +43,7 @@ class EntityDescriptionFactory(Protocol, Generic[TEntityDescription_co, EntryT_c
         name: str | None,
         entry_class: EntryT_contra,
         opts: dict[str, Any],
-    ) -> TEntityDescription_co:
-        ...
+    ) -> TEntityDescription_co: ...
+
 
 TEntityDescriptionFactory = TypeVar("TEntityDescriptionFactory", bound=EntityDescriptionFactory[Any, Any])

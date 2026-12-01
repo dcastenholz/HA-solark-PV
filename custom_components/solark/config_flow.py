@@ -65,11 +65,7 @@ class SolArkConfigFlow(ConfigFlow, domain=DOMAIN):
 
         Implements base class method to prevent multiple config flows for the same SolArk device.
         This is needed to properly support reconfiguration of existing entries."""
-        return (
-            isinstance(other_flow, SolArkConfigFlow)
-            and self.context.get("name") is not None
-            and self.context.get("name") == other_flow.context.get("name")
-        )
+        return isinstance(other_flow, SolArkConfigFlow) and self.context.get("name") is not None and self.context.get("name") == other_flow.context.get("name")
 
     # ------------------------------------------------------------
     # Step: user
@@ -210,9 +206,7 @@ class SolArkConfigFlow(ConfigFlow, domain=DOMAIN):
 
             self._config_data.name = entry.data.get(CONF_NAME, DEFAULT_NAME)
             self._config_data.scan_interval = entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
-            self._config_data.max_stale_data_age_seconds = entry.data.get(
-                CONF_MAX_STALE_DATA_AGE_SECONDS, DEFAULT_MAX_STALE_DATA_AGE_SECONDS
-            )
+            self._config_data.max_stale_data_age_seconds = entry.data.get(CONF_MAX_STALE_DATA_AGE_SECONDS, DEFAULT_MAX_STALE_DATA_AGE_SECONDS)
             self._config_data.device_id = config_data.device_id
 
             if config_data.connection_type == ConnectionType.TCP:

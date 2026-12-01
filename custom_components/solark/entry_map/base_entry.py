@@ -8,7 +8,7 @@ from homeassistant.const import EntityCategory
 from typing_extensions import Unpack
 
 from .._entity_description.entity_description_mixin import EntityDescriptionMixin
-from ..register_value_types import NumericValue, TEntityDescription, TSensorValue
+from .._entity_description.register_value_types import NumericValue, TEntityDescription, TSensorValue
 
 if TYPE_CHECKING:
     from ..data import SolArkData

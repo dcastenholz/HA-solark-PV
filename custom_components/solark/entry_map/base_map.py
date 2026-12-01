@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Generic, Iterator, Type, TypeVa
 from homeassistant.const import EntityCategory
 from homeassistant.helpers.entity import EntityDescription
 
-from ..register_value_types import SensorValue
+from .._entity_description.register_value_types import SensorValue
 from .base_entry import BaseEntry
 
 _LOGGER = logging.getLogger(__name__)
@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 
 class BaseMap(Generic[TEntry], ABC):
     """Generic base class for entry-based maps using class attribute collection."""
+
     _entry_type: ClassVar[type[Any]]
     _class_entries: ClassVar[list[Any]]
 
@@ -40,7 +41,6 @@ class BaseMap(Generic[TEntry], ABC):
 
         self._sort()
         self.validate()
-
 
     def __init_subclass__(cls, **kwargs):
         """Collect entry attributes when a map subclass is defined."""
@@ -91,8 +91,7 @@ class BaseMap(Generic[TEntry], ABC):
             entry.entity_description
             for entry in self._entries
             # Modern HA does not allow use EntityCategory.CONFIG for sensors.
-            if isinstance(entry.entity_description, entry_type)
-            and entry.entity_description.entity_category != EntityCategory.CONFIG
+            if isinstance(entry.entity_description, entry_type) and entry.entity_description.entity_category != EntityCategory.CONFIG
         ]
 
     # ----------------------------------
@@ -111,7 +110,4 @@ class BaseMap(Generic[TEntry], ABC):
     @property
     def data(self) -> dict[str, SensorValue]:
         """Return processed sensor values keyed by entity description key."""
-        return {
-            entry.entity_description.key: entry.sensor_value
-            for entry in self._entries
-        }
+        return {entry.entity_description.key: entry.sensor_value for entry in self._entries}

@@ -1,6 +1,6 @@
 from typing import Any, Generic, Tuple
 
-from ..register_value_types import TSensorValue
+from .._entity_description.register_value_types import TSensorValue
 from .sensor_entity_description import SolArkSensorEntityDescription
 
 

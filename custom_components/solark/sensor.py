@@ -16,7 +16,7 @@ from .config.config_sensor import ConfigSensor
 from .const import FORMAT_TOU_SENSORS_24HOUR
 from .data import SolArkData
 from .entry_map.sensor_entry import BaseSensorEntry
-from .register_value_types import SensorValue
+from ._entity_description.register_value_types import SensorValue
 
 _LOGGER = logging.getLogger(__name__)
 
