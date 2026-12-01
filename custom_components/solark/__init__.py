@@ -1,13 +1,18 @@
 """The SolArk Modbus Integration."""
 
 import logging
+from pathlib import Path
 
+from homeassistant.components import panel_custom
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.typing import ConfigType
 
 # TODO - Only need config_versions if using PBix config.
 from .config.config_versions import ConfigVersions
+from .const import DOMAIN
 from .coordinator.coordinator import SolArkCoordinator
 from .data import SolArkData
 from .helpers.entity_description_helper import EntityDescriptionHelper
@@ -75,5 +80,44 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         return True
 
     await ConfigVersions.migrate(hass, entry)
+
+    return True
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Set up the Sol-Ark integration frontend panel."""
+
+    _LOGGER.warning("Sol-Ark async_setup called")
+
+    frontend_path = Path(__file__).parent / "user_interface"
+    javascript_file = frontend_path / "solark-panel.js"
+    panel_url = f"/{DOMAIN}-panel"
+
+    _LOGGER.warning("Frontend directory: %s", frontend_path)
+    _LOGGER.warning("Frontend directory exists: %s", frontend_path.is_dir())
+    _LOGGER.warning("Panel JavaScript exists: %s", javascript_file.is_file())
+
+    await hass.http.async_register_static_paths(
+        [
+            StaticPathConfig(
+                panel_url,
+                str(frontend_path),
+                cache_headers=False,
+            )
+        ]
+    )
+
+    _LOGGER.warning("Registered Sol-Ark static path: %s", panel_url)
+
+    await panel_custom.async_register_panel(
+        hass,
+        webcomponent_name="solark-panel",
+        frontend_url_path="solark",
+        sidebar_title="Sol-Ark",
+        sidebar_icon="mdi:solar-power",
+        module_url=f"{panel_url}/solark-panel.js",
+        embed_iframe=False,
+        require_admin=False,
+    )
 
     return True
