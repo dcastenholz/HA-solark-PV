@@ -42,6 +42,7 @@ class SolArkRegisterMap(RegisterMap):
     INFO_FIRMWARE_S = RawInfoEntry(address=11, key="info_firmware_s", name="Firmware S", icon="mdi:information-outline")
     INFO_FIRMWARE_M = RawInfoEntry(address=13, key="info_firmware_m", name="Firmware Control Board", icon="mdi:information-outline")
     INFO_FIRMWARE_C = RawInfoEntry(address=14, key="info_firmware_c", name="Firmware Communication Board", icon="mdi:information-outline")
+    # TODO - Check this. Value is too high.
     INFO_RATED_POWER = PowerEntry(
         address=16,
         key="info_rated_power",

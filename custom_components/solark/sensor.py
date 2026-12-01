@@ -10,13 +10,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from ._entity_description.register_value_types import SensorValue
 from ._sensor.sensor_class import SensorClass
 from ._sensor.sensor_entity_description import SolArkSensorEntityDescription
 from .config.config_sensor import ConfigSensor
 from .const import FORMAT_TOU_SENSORS_24HOUR
 from .data import SolArkData
 from .entry_map.sensor_entry import BaseSensorEntry
-from ._entity_description.register_value_types import SensorValue
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -44,7 +44,7 @@ async def async_setup_entry(
 
 
 def add_sensor_entities(runtime_data: SolArkData, keys: set[str]) -> None:
-    """Add sensor entities matching the requested keys."""
+    """Add in-memory sensor entities matching the requested keys."""
     if runtime_data.sensor_add_entities is None:
         raise RuntimeError("Sensor entity callback has not been initialized")
 
@@ -63,7 +63,7 @@ def _create_sensor_entities(
     runtime_data: SolArkData,
     descriptions: list[SolArkSensorEntityDescription],
 ) -> list[SolArkSensorEntity]:
-    """Create sensor entity instances from descriptions."""
+    """Create in-memory sensor entity instances from descriptions."""
     entities = []
 
     for description in descriptions:

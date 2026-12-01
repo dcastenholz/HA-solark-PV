@@ -112,11 +112,13 @@ class SolArkTimeOfUseEnabledSwitch(SolArkOptionSwitch):
         self.sync_entities(enabled)
 
         if enabled:
+            # TODO - This call needs to be replaced with one that will also call the post processing of the data to create the Time of Use sensors.
             await runtime_data.coordinator.async_refresh_time_of_use_registers()
 
+            # Add in-memory sensor entities for the Time of Use sensors.
             add_sensor_entities(
                 runtime_data,
-                {entry.key for entry in BaseEntryList.TIME_OF_USE_REGISTER_COLLECTION},
+                {entry.key for entry in BaseEntryList.TIME_OF_USE_ALL_SENSORS},
             )
 
     def sync_entities(self, enabled: bool) -> None:
@@ -127,7 +129,7 @@ class SolArkTimeOfUseEnabledSwitch(SolArkOptionSwitch):
             enabled,
         )
 
-        self.runtime_data.entity_registry_helper.set_or_clear_entities_enabled(BaseEntryList.TIME_OF_USE_REGISTER_COLLECTION, enabled)
+        self.runtime_data.entity_registry_helper.set_or_clear_entities_enabled(BaseEntryList.TIME_OF_USE_ALL_SENSORS, enabled)
 
 
 class SolArkRegisterWritesEnabledSwitch(SolArkOptionSwitch):

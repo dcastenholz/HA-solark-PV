@@ -69,12 +69,27 @@ class BaseEntryList:
         SolArkMetricsMap.MIN_DATA_UPDATE_DURATION,
     ]
 
-    TIME_OF_USE_REGISTER_RANGE = RegisterRange(SolArkRegisterMap.TIMEOFUSE_1_TIME, SolArkRegisterMap.TIMEOFUSE_6_CHARGE_SELL)  # R250 - R279
+    TIME_OF_USE_SENSORS: list[BaseEntry] = [
+        SolArkSensorMap.TIMEOFUSE_ENABLED,
+        SolArkSensorMap.TIMEOFUSE_ENABLED_MONDAY,
+        SolArkSensorMap.TIMEOFUSE_ENABLED_TUESDAY,
+        SolArkSensorMap.TIMEOFUSE_ENABLED_WEDNESDAY,
+        SolArkSensorMap.TIMEOFUSE_ENABLED_THURSDAY,
+        SolArkSensorMap.TIMEOFUSE_ENABLED_FRIDAY,
+        SolArkSensorMap.TIMEOFUSE_ENABLED_SATURDAY,
+        SolArkSensorMap.TIMEOFUSE_ENABLED_SUNDAY,
+    ]
 
-    TIME_OF_USE_REGISTER_COLLECTION = RegisterCollection(ranges=[TIME_OF_USE_REGISTER_RANGE])
+    TIME_OF_USE_REGISTER_COLLECTION = RegisterCollection(
+        ranges=[
+            RegisterRange(SolArkRegisterMap.TIMEOFUSE_1_TIME, SolArkRegisterMap.TIMEOFUSE_6_CHARGE_SELL),  # R250 - R279
+        ]
+    )
+
+    TIME_OF_USE_ALL_SENSORS: list[BaseEntry] = TIME_OF_USE_SENSORS + TIME_OF_USE_REGISTER_COLLECTION.as_list
 
     # These ranges are set up to read up to 125 registers per read which is the SolArk modbus max.
-    # They may be further broken down into smaller ranges if the user sets a lower max registers per read option.
+    # They may be further broken down into smaller ranges if the user sets a lower 'max registers per read' option.
     READ_REALTIME_REGISTER_COLLECTION = RegisterCollection(
         ranges=[
             RegisterRange(SolArkRegisterMap.INFO_MPPT_PHASE_COUNTS_RAW, SolArkRegisterMap.SYSTEM_TIME_MS_RAW),  # R18 - R24
@@ -82,8 +97,8 @@ class BaseEntryList:
             # RegisterRange(SolArkRegisterMap.GRIDL1N_V, SolArkRegisterMap.GEN_FREQ),  # R150 - R196
             # RegisterRange(SolArkRegisterMap.BATT_MEASURE_MODE_RAW),  # R213
             # RegisterRange(SolArkRegisterMap.BATT_CHARGE_CURRENT_LIMIT),  # R230
-            # RegisterRange(SolArkRegisterMap.TIMEOFUSE_ENABLED_RAW),  # R248
             RegisterRange(SolArkRegisterMap.GRIDL1N_V, SolArkRegisterMap.TIMEOFUSE_ENABLED_RAW),  # R150 - R248
+            RegisterRange(SolArkRegisterMap.TIMEOFUSE_ENABLED_RAW),  # R248
             # TIME_OF_USE_REGISTER_RANGE,  # R250 - R279
             RegisterRange(SolArkRegisterMap.BMS_CHARGING_VOLTAGE, SolArkRegisterMap.BMS_TEMP),  # R312 - R319
         ]
