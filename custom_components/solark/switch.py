@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-from abc import abstractmethod
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import _LOGGER, HomeAssistant
-from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.entity_registry import RegistryEntryDisabler, async_get
 
 from .config.config_option import SolArkOptionEntityMixin
 from .config.config_schema import (
@@ -45,10 +42,6 @@ async def async_setup_entry(
 
 class SolArkOptionSwitch(SolArkOptionEntityMixin, SwitchEntity):
     """Base class for Sol-Ark option switches."""
-
-    _attr_entity_category = EntityCategory.CONFIG
-    _attr_has_entity_name = True
-    _attr_entity_registry_enabled_default = True
 
     option_key: str
     reload_after_edit: bool = False

@@ -9,6 +9,7 @@ from typing import Any
 
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
+from ..config.config_schema import CONF_OPTION_READ_TIME_OF_USE_REGISTERS
 from ..data import SolArkData
 from ..helpers.base_entry_list import BaseEntryList
 from ..helpers.entity_registry_helper import EntityRegistryHelper
@@ -69,6 +70,11 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
     async def _async_update_data(self) -> dict[str, Any]:
         """Read the data from the inverter and return it as a dictionary."""
 
+        _LOGGER.debug(
+            "Scheduled coordinator update starting. Active listeners: %d",
+            len(self._listeners),
+        )
+
         self.coordinator_metrics.on_data_updating()
         return_data: dict[str, Any]
 
@@ -124,6 +130,7 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
         self.coordinator_metrics.on_data_reading()
         pipeline_ok: bool = True
 
+        # TODO - Fix this logic. enabled_register_entries does not currently filter anything out.
         enabled_entries = EntityRegistryHelper.enabled_register_entries(self._runtime_data.hass, self._runtime_data.config_entry)
 
         if not self.has_inverter_data:  # Inverter serial number is only fetched once
@@ -146,6 +153,21 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
                 pipeline_ok = await self.hass.async_add_executor_job(
                     modbus_client.read_register_collection, BaseEntryList.READ_REALTIME_REGISTER_COLLECTION, enabled_entries
                 )
+
+            except Exception as e:
+                pipeline_ok = False
+                _LOGGER.exception("Unexpected error reading realtime data: %s", e)
+
+        if pipeline_ok:
+            try:
+                if self._runtime_data.config_entry.options.get(CONF_OPTION_READ_TIME_OF_USE_REGISTERS, False):
+                    # TODO - Combine this with the other reads of BaseEntryList.TIME_OF_USE_REGISTER_COLLECTION
+                    # Read time of use data
+                    pipeline_ok = await self.hass.async_add_executor_job(
+                        modbus_client.read_register_collection, BaseEntryList.TIME_OF_USE_REGISTER_COLLECTION, enabled_entries
+                    )
+                else:
+                    pipeline_ok = True
 
             except Exception as e:
                 pipeline_ok = False
@@ -193,11 +215,7 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
                 await self.hass.async_add_executor_job(map_processor.post_process_metrics_maps)
 
                 # Publish the freshly read data without using the cached-data fallback.
-                return_data = (
-                    self._runtime_data.register_map.data
-                    | self._runtime_data.calculated_sensor_map.data
-                    | self._runtime_data.metrics_map.data
-                )
+                return_data = self._runtime_data.register_map.data | self._runtime_data.calculated_sensor_map.data | self._runtime_data.metrics_map.data
                 self.coordinator_metrics.on_data_update_result(True)
                 self.coordinator_metrics.on_return_realtime_data()
                 self.async_set_updated_data(return_data)
@@ -230,12 +248,6 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
         # Publish the updated coordinator data.
         _LOGGER.debug("Publishing TOU update to coordinator listeners")
         self.async_set_updated_data(current)
-
-        # TODO - Remove unnecessary logging once this is working reliably.
-        _LOGGER.debug(
-            "Published partial update: %d TOU values present",
-            sum(key in self.data for key in (entry.key for entry in BaseEntryList.TIME_OF_USE_REGISTER_COLLECTION)),
-        )
 
     def _try_get_cached_data(self) -> dict[str, SensorValue]:
         """Use last successful data if it's not too old.
@@ -281,38 +293,20 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
 
         self.coordinator_metrics.on_shutdown()
 
+    # TODO - Combine this with the other reads of BaseEntryList.TIME_OF_USE_REGISTER_COLLECTION
     async def async_refresh_time_of_use_registers(self) -> bool:
         """Refresh only the Time of Use registers and their calculated sensors."""
         async with self._modbus_lock:
             register_map = self._runtime_data.register_map
             modbus_client = self._runtime_data.modbus_client
 
+            # TODO - Fix this logic. enabled_register_entries does not currently filter anything out.
             enabled_entries = EntityRegistryHelper.enabled_register_entries(self._runtime_data.hass, self._runtime_data.config_entry)
-
-            # register_range = BaseEntryList.TIME_OF_USE_REGISTER_COLLECTION
-
-            # TODO - Remove unnecessary logging once this is working reliably.
-            # start = register_map.TIMEOFUSE_ENABLED_RAW
-            # end = register_map.TIMEOFUSE_6_CHARGE_SELL
-            # count = end.address + end.register_length - start.address
-            # _LOGGER.debug("Refreshing Time of Use registers %d-%d", start.address, start.address + count - 1)
 
             # Read and decode only the TOU register range.
             success = await self.hass.async_add_executor_job(
                 modbus_client.read_register_collection, BaseEntryList.TIME_OF_USE_REGISTER_COLLECTION, enabled_entries
             )
-
-            # if not success:
-            #     _LOGGER.error("Failed to refresh Time of Use registers")
-            #     return False
-
-            # for register_range in BaseEntryList.TIME_OF_USE_REGISTER_COLLECTION.get_read_ranges():
-            #     success = await self.hass.async_add_executor_job(
-            #         modbus_client.read_modbus_register_range,
-            #         register_range,
-            #     )
-
-            # _LOGGER.debug("Modbus read completed: success=%s, register_map_error=%s", success, register_map.is_error())
 
             if not success:
                 _LOGGER.error("Failed to refresh Time of Use registers")
@@ -326,14 +320,8 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
             tou_keys = {entry.key for entry in BaseEntryList.TIME_OF_USE_REGISTER_COLLECTION}
 
             updates = {
-                key: value
-                for data in (register_map.data, self._runtime_data.calculated_sensor_map.data)
-                for key, value in data.items()
-                if key in tou_keys
+                key: value for data in (register_map.data, self._runtime_data.calculated_sensor_map.data) for key, value in data.items() if key in tou_keys
             }
-
-            # TODO - Remove unnecessary logging once this is working reliably.
-            _LOGGER.debug("Updates prepared: %d entries: %s", len(updates), list(updates))
 
             # Publish the partial update, preserving all other coordinator data.
             self._publish_partial_update(updates)

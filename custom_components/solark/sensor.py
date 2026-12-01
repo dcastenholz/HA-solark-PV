@@ -12,7 +12,6 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from ._sensor.sensor_class import SensorClass
 from ._sensor.sensor_entity_description import SolArkSensorEntityDescription
-from .config.config_schema import CONF_OPTION_READ_TIME_OF_USE_REGISTERS
 from .config.config_sensor import ConfigSensor
 from .const import FORMAT_TOU_SENSORS_24HOUR
 from .data import SolArkData
@@ -31,6 +30,8 @@ async def async_setup_entry(
     runtime_data: SolArkData = entry.runtime_data
 
     # Retain the callback so additional sensors can be added later.
+    # Currently used by options switches to enable or disable groups of entities.
+    # Calling the callback causes an immediate ui update on the values of the sensors.
     runtime_data.sensor_add_entities = async_add_entities
 
     entities = _create_sensor_entities(
@@ -47,9 +48,7 @@ def add_sensor_entities(runtime_data: SolArkData, keys: set[str]) -> None:
     if runtime_data.sensor_add_entities is None:
         raise RuntimeError("Sensor entity callback has not been initialized")
 
-    descriptions = [
-        description for description in runtime_data.descriptions_of_type(SolArkSensorEntityDescription) if description.key in keys
-    ]
+    descriptions = [description for description in runtime_data.descriptions_of_type(SolArkSensorEntityDescription) if description.key in keys]
 
     if not descriptions:
         return
@@ -85,17 +84,7 @@ class SolArkSensorEntity(SensorEntity, ABC):
         self.runtime_data = runtime_data
         self.entity_description: SolArkSensorEntityDescription = description
 
-        if description.key.startswith("timeofuse_"):
-            self._attr_entity_registry_enabled_default = runtime_data.config_entry.options.get(
-                CONF_OPTION_READ_TIME_OF_USE_REGISTERS, False
-            )
-
-            _LOGGER.warning(
-                "TOU constructor: %s enabled_default=%s",
-                description.key,
-                self._attr_entity_registry_enabled_default,
-            )
-
+        # TODO - Go through all _attr_ properties and determine if the base EntityDescription already handles them.
         self._attr_name = f"{runtime_data.name} {description.name_prefix}{description.name}"
         self._attr_unique_id = f"{runtime_data.name}_{description.key}"
         self._attr_device_info = runtime_data.device_info
@@ -145,15 +134,8 @@ class SolArkCoordinatorEntity(CoordinatorEntity, ABC):
         return super().available
 
     async def async_added_to_hass(self) -> None:
-        """Log when coordinator entities are added."""
+        """Call when coordinator entities are added."""
         await super().async_added_to_hass()
-
-        if self.entity_description.key.startswith("timeofuse_"):
-            _LOGGER.debug(
-                "TOU entity added: %s, coordinator value=%s",
-                self.entity_description.key,
-                self.data_value,
-            )
 
 
 class SolArkCoordinatorSensor(SolArkCoordinatorEntity, SolArkSensorEntity):
@@ -166,6 +148,30 @@ class SolArkCoordinatorSensor(SolArkCoordinatorEntity, SolArkSensorEntity):
     ):
         SolArkSensorEntity.__init__(self, runtime_data, description)
         SolArkCoordinatorEntity.__init__(self, runtime_data.coordinator)
+
+    async def async_added_to_hass(self) -> None:
+        """Handler for when entities are added (or enabled) to HomeAssistant."""
+        await super().async_added_to_hass()
+        return
+
+        # TODO - Look at adding modbus read for the newly enabled (or added) sensor.
+        # Probably cue a read with a timer to get all values added while the timer was running.
+
+        _LOGGER.debug("Sensor added to hass: %s", self.name)
+
+        # Republish the existing value so the newly enabled entity gets an update.
+        data = self.coordinator.data
+        if data is None:
+            return
+
+        key = self.entity_description.key
+        value = data.get(key)
+
+        if value is None:
+            # Read from modbus
+            pass
+        else:
+            self.coordinator._publish_partial_update({key: value})
 
 
 class SolArkStaticValueSensor(SolArkSensorEntity):

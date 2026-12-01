@@ -31,6 +31,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     async_add_entities(entities)
     return True
 
+
 # TODO - This whole class and associated platform setup should go away unless we acutally want the On/ Off behavior.
 # Most uses require setting a custom display value, which is not directly supported except through the device_class, which is not ideal.
 # We should consider adding a dynamic_display_value function to the entry class that can be used to override the display value based on the raw value and runtime data, similar to the dynamic_icon function that we already have for icons.
@@ -46,6 +47,7 @@ class SolArkBinarySensor(BinarySensorEntity):
 
         # Setting the entity_description on a BinarySensorEntity handles most properties,
         # but some need to be set specifically or modified
+        # TODO - Go through all _attr_ properties and determine if the base EntityDescription already handles them.
         self._attr_name = f"{runtime_data.name} {description.name_prefix}{description.name}"
         self._attr_unique_id = f"{runtime_data.name}_{description.key}"
         self._attr_device_info = runtime_data.device_info

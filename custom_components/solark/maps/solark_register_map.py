@@ -62,26 +62,14 @@ class SolArkRegisterMap(RegisterMap):
     # TODO - The keys for some registers are very misleading. Review and rename, handling history.
     TOTALGRID_E = EnergyEntry(address=63, key="totalgrid_e", name="Total Inverter Energy", data_type=DataType.INT32)
     DAILYBATT_C_E = EnergyTotalIncreasingEntry(address=70, key="daybattc_e", name="Daily Battery Charge Energy", data_type=DataType.UINT16)
-    DAILYBATT_D_E = EnergyTotalIncreasingEntry(
-        address=71, key="daybattd_e", name="Daily Battery Discharge Energy", data_type=DataType.UINT16
-    )
-    TOTALBATT_C_E = EnergyTotalIncreasingEntry(
-        address=72, key="totalbattc_e", name="Total Battery Charge Energy", data_type=DataType.UINT32
-    )
-    TOTALBATT_D_E = EnergyTotalIncreasingEntry(
-        address=74, key="totalbattd_e", name="Total Battery Discharge Energy", data_type=DataType.UINT32
-    )
+    DAILYBATT_D_E = EnergyTotalIncreasingEntry(address=71, key="daybattd_e", name="Daily Battery Discharge Energy", data_type=DataType.UINT16)
+    TOTALBATT_C_E = EnergyTotalIncreasingEntry(address=72, key="totalbattc_e", name="Total Battery Charge Energy", data_type=DataType.UINT32)
+    TOTALBATT_D_E = EnergyTotalIncreasingEntry(address=74, key="totalbattd_e", name="Total Battery Discharge Energy", data_type=DataType.UINT32)
     DAILYGRIDBUY_E = EnergyTotalIncreasingEntry(address=76, key="dailygridbuy_e", name="Daily Grid Buy Energy", data_type=DataType.UINT16)
-    DAILYGRIDSELL_E = EnergyTotalIncreasingEntry(
-        address=77, key="dailygridsell_e", name="Daily Grid Sell Energy", data_type=DataType.UINT16
-    )
-    TOTALGRIDBUY_E_LOW_RAW = RawValueEntry(
-        address=78, key="totalgridbuy_e_low", name="Total Grid Buy Energy - low word", data_type=DataType.UINT16
-    )
+    DAILYGRIDSELL_E = EnergyTotalIncreasingEntry(address=77, key="dailygridsell_e", name="Daily Grid Sell Energy", data_type=DataType.UINT16)
+    TOTALGRIDBUY_E_LOW_RAW = RawValueEntry(address=78, key="totalgridbuy_e_low", name="Total Grid Buy Energy - low word", data_type=DataType.UINT16)
     GRIDFREQ = FrequencyEntry(address=79, key="gridfreq", name="Grid Frequency")
-    TOTALGRIDBUY_E_HIGH_RAW = RawValueEntry(
-        address=80, key="totalgridbuy_e_high", name="Total Grid Buy Energy - high word", data_type=DataType.UINT16
-    )
+    TOTALGRIDBUY_E_HIGH_RAW = RawValueEntry(address=80, key="totalgridbuy_e_high", name="Total Grid Buy Energy - high word", data_type=DataType.UINT16)
     TOTALGRIDSELL_E = EnergyTotalIncreasingEntry(address=81, key="totalsell_e", name="Total Grid Sell Energy", data_type=DataType.UINT32)
     DAILYLOAD_E = EnergyTotalIncreasingEntry(address=84, key="dailyload_e", name="Daily Load Energy", data_type=DataType.UINT16)
     TOTALLOAD_E = EnergyTotalIncreasingEntry(address=85, key="totalload_e", name="Total Load Energy", data_type=DataType.UINT32)
@@ -164,9 +152,7 @@ class SolArkRegisterMap(RegisterMap):
 
     GEN_FREQ = FrequencyEntry(address=196, key="genfreq", name="Generator Relay Frequency")
 
-    BATT_MEASURE_MODE_RAW = RawValueEntry(
-        address=213, key="batt_measure_mode_raw", name="Battery Measurement Mode Raw Value", data_type=DataType.UINT16
-    )
+    BATT_MEASURE_MODE_RAW = RawValueEntry(address=213, key="batt_measure_mode_raw", name="Battery Measurement Mode Raw Value", data_type=DataType.UINT16)
     # TODO - Add 214 to 232
     BATT_CHARGE_CURRENT_LIMIT = BatteryCurrentEntry(
         address=230, key="battery_charge_current_limit", name="Battery Charge Current Limit", data_type=DataType.UINT16
@@ -175,9 +161,7 @@ class SolArkRegisterMap(RegisterMap):
     # ----------------------------
     # Time of use
     # ----------------------------
-    TIMEOFUSE_ENABLED_RAW = RawValueEntry(
-        address=248, key="timeofuse_enabled_raw", name="Time of Use Enabled Raw Value", data_type=DataType.UINT16
-    )
+    TIMEOFUSE_ENABLED_RAW = RawValueEntry(address=248, key="timeofuse_enabled_raw", name="Time of Use Enabled Raw Value", data_type=DataType.UINT16)
 
     TIMEOFUSE_1_TIME = TimeOfUse_TimeEntry(address=250, key="timeofuse_1_time", name="Time of Use 1 Time")
     TIMEOFUSE_2_TIME = TimeOfUse_TimeEntry(address=251, key="timeofuse_2_time", name="Time of Use 2 Time")

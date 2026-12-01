@@ -106,6 +106,8 @@ class SolArkConfigFlow(ConfigFlow, domain=DOMAIN):
                     return await self.async_step_tcp()
                 return await self.async_step_rtu()
 
+            # TODO - Add in call to OptionsFlow so user can set options on initial install.
+
         return self.async_show_form(
             step_id="user",
             data_schema=self._schema.get_user_schema(self.is_reconfiguration),

@@ -119,7 +119,7 @@ class DiagnosticEntry(SensorEntry_NoSet[str]):
 # ----------------------------
 # Config
 # ----------------------------
-class ConfigEntry(SensorEntry_NoSet[str]):
+class ConfigInfoEntry(SensorEntry_NoSet[str]):
     """Sensor entry for configuration values."""
 
     DEFAULTS = {

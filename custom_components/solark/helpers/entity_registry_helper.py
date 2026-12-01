@@ -1,12 +1,11 @@
 from typing import TYPE_CHECKING
 
+# from homeassistant.helpers import entity_registry as er
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import _LOGGER, HomeAssistant
-from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_registry import RegistryEntryDisabler, async_get
 
 from ..entry_map.base_entry import BaseEntry, BaseRegisterEntry
-from ..entry_map.register_collection import RegisterCollection
-from ..entry_map.sensor_entry import ConfigEntry
 from ..maps.solark_register_map import SolArkRegisterMap
 
 if TYPE_CHECKING:
@@ -24,6 +23,7 @@ class EntityRegistryHelper:
         self.entry = runtime_data.config_entry
 
     @staticmethod
+    # TODO - Fix this logic. enabled_register_entries does not currently filter anything out.
     def enabled_register_entries(hass: HomeAssistant, config_entry: ConfigEntry) -> list[BaseRegisterEntry]:
         """Build the runtime register entries for enabled entities."""
 
@@ -58,21 +58,15 @@ class EntityRegistryHelper:
                 and entity.unique_id in unique_ids
                 and entity.disabled_by in (None, RegistryEntryDisabler.INTEGRATION)
             ):
-                _LOGGER.warning(
-                    "TOU registry sync: entity=%s unique_id=%s disabled_by_before=%s target=%s",
-                    entity.entity_id,
-                    entity.unique_id,
-                    entity.disabled_by,
-                    disabled_by,
-                )
-
                 updated = registry.async_update_entity(
                     entity.entity_id,
                     disabled_by=disabled_by,
                 )
 
                 _LOGGER.debug(
-                    "Updated entity %s: disabled_by=%s",
-                    updated.entity_id,
-                    updated.disabled_by,
+                    "Updated entity %s unique_id=%s disabled_by: %s => %s",
+                    entity.entity_id,
+                    entity.unique_id,
+                    entity.disabled_by,
+                    updated,
                 )

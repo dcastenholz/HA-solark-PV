@@ -6,7 +6,6 @@ from abc import abstractmethod
 
 from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .config.config_option import SolArkOptionEntityMixin
@@ -37,9 +36,6 @@ async def async_setup_entry(
 class SolArkOptionNumber(SolArkOptionEntityMixin, NumberEntity):
     """Base class for Sol-Ark configuration numbers."""
 
-    _attr_entity_category = EntityCategory.CONFIG
-    _attr_has_entity_name = True
-    _attr_entity_registry_enabled_default = True
     _attr_mode = NumberMode.BOX
     _attr_native_step = 1
 

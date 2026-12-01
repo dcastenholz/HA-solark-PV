@@ -11,7 +11,7 @@ from .._sensor.sensor_class import SensorClass
 from ..entry_map.binary_sensor_entry import BinaryProblemEntry
 from ..entry_map.sensor_entry import (
     BatteryMeasurementModeEntry,
-    ConfigEntry,
+    ConfigInfoEntry,
     DiagnosticEntry,
     EnergyTotalIncreasingCalculatedEntry,
     GeneratorRelayEntry,
@@ -111,9 +111,7 @@ def system_date_time_data_updated(entry: "SensorEntry_NoSet", runtime_data: "Sol
     year_month: tuple[int, int] = register_map.SYSTEM_TIME_YM_RAW.split_bytes_uint16()
     day_hour: tuple[int, int] = register_map.SYSTEM_TIME_DH_RAW.split_bytes_uint16()
     minute_second: tuple[int, int] = register_map.SYSTEM_TIME_MS_RAW.split_bytes_uint16()
-    local_dt = dt.as_local(
-        datetime.datetime(2000 + year_month[0], year_month[1], day_hour[0], day_hour[1], minute_second[0], minute_second[1])
-    )
+    local_dt = dt.as_local(datetime.datetime(2000 + year_month[0], year_month[1], day_hour[0], day_hour[1], minute_second[0], minute_second[1]))
     entry.sensor_value = local_dt  # ready for SensorDeviceClass.TIMESTAMP
     return
 
@@ -187,29 +185,23 @@ class SolArkSensorMap(SensorMap):
     # TODO - Add 2 separate sensors or get concensus on changing entiity name(s) to match the SolArk documentation.
     # Caution: this is used by the hub to indicate a communication error with the device.
     # TODO - Another option is to create another entity, with the old one set to be not enabled by default.
-    FAULTMSG = SensorEntry_NoSet(
-        key="faultmsg", name="Inverter error Message", icon="mdi:message-alert-outline", set_sensor_value=faultmsg_data_updated
-    )
+    FAULTMSG = SensorEntry_NoSet(key="faultmsg", name="Inverter error Message", icon="mdi:message-alert-outline", set_sensor_value=faultmsg_data_updated)
 
     PV_P = PowerEntry(key="pv_p", name="PV Input Power", icon="mdi:solar-power", set_sensor_value=pv_p_data_updated)
     GEN_RLY = GeneratorRelayEntry(key="gen_rly", name="Generator Relay")
     BATT_MEASURE_MODE = BatteryMeasurementModeEntry(key="batt_measure_mode", name="Battery Measurement Mode")
-    TOTALGRIDBUY_E = EnergyTotalIncreasingCalculatedEntry(
-        key="totalgridbuy_e", name="Total Grid Buy Energy", set_sensor_value=totalgridbuy_e_data_updated
-    )
+    TOTALGRIDBUY_E = EnergyTotalIncreasingCalculatedEntry(key="totalgridbuy_e", name="Total Grid Buy Energy", set_sensor_value=totalgridbuy_e_data_updated)
 
     TIMEOFUSE_ENABLED = TimeOfUse_EnabledEntry(key="timeofuse_enabled", name="Time of Use Enabled", enabled_index=0)
     TIMEOFUSE_ENABLED_MONDAY = TimeOfUse_EnabledEntry(key="timeofuse_enabled_mon", name="Time of Use Enabled - Monday", enabled_index=1)
     TIMEOFUSE_ENABLED_TUESDAY = TimeOfUse_EnabledEntry(key="timeofuse_enabled_tue", name="Time of Use Enabled - Tuesday", enabled_index=2)
-    TIMEOFUSE_ENABLED_WEDNESDAY = TimeOfUse_EnabledEntry(
-        key="timeofuse_enabled_wed", name="Time of Use Enabled - Wednesday", enabled_index=3
-    )
+    TIMEOFUSE_ENABLED_WEDNESDAY = TimeOfUse_EnabledEntry(key="timeofuse_enabled_wed", name="Time of Use Enabled - Wednesday", enabled_index=3)
     TIMEOFUSE_ENABLED_THURSDAY = TimeOfUse_EnabledEntry(key="timeofuse_enabled_thu", name="Time of Use Enabled - Thursday", enabled_index=4)
     TIMEOFUSE_ENABLED_FRIDAY = TimeOfUse_EnabledEntry(key="timeofuse_enabled_fri", name="Time of Use Enabled - Friday", enabled_index=5)
     TIMEOFUSE_ENABLED_SATURDAY = TimeOfUse_EnabledEntry(key="timeofuse_enabled_sat", name="Time of Use Enabled - Saturday", enabled_index=6)
     TIMEOFUSE_ENABLED_SUNDAY = TimeOfUse_EnabledEntry(key="timeofuse_enabled_sun", name="Time of Use Enabled - Sunday", enabled_index=7)
 
-    CONFIG_INFO = ConfigEntry(key="config_info", name="Configuration Information")
+    CONFIG_INFO = ConfigInfoEntry(key="config_info", name="Configuration Information")
 
     # TODO - This is a placeholder for testing. Replace with actual logic to determine if the inverter has a fault.
     HAS_FAULT = BinaryProblemEntry(key="has_fault", name="ZZ Has Inverter Fault", set_sensor_value=has_fault_data_updated)

@@ -1,25 +1,32 @@
 """Entity description helpers for SolArk."""
 
 from dataclasses import replace
-from typing import Iterable, TypeVar
 
 from homeassistant.helpers.entity import EntityDescription
 
 from ..entry_map.base_entry import BaseEntry
+from ..helpers.base_entry_list import BaseEntryList
 
-TEntityDescription = TypeVar("TEntityDescription", bound=EntityDescription)
-TEntry = TypeVar("TEntry", bound=BaseEntry)
 
-class EntityDescriptionHelper():
+class EntityDescriptionHelper:
     """Helpers for updating entity description defaults."""
 
     @staticmethod
-    def set_entity_registry_enabled_default(entity_description: TEntityDescription, enabled: bool) -> TEntityDescription:
+    def set_entity_registry_enabled_default(entity_description: EntityDescription, enabled: bool) -> None:
         """Return an entity description with updated default enablement."""
-        return replace(entity_description, entity_registry_enabled_default = enabled)
+        replace(entity_description, entity_registry_enabled_default=enabled)
 
     @staticmethod
-    def set_map_entity_registry_enabled_default(base_map: Iterable[TEntry], enabled: bool):
-        """Set default enablement for all entries in a map."""
-        for entry in base_map:
-            entry.entity_description = replace(entry.entity_description, entity_registry_enabled_default = enabled)
+    def _set_entity_registry_enabled_default(entries: list[BaseEntry], enabled: bool) -> None:
+        """Sets a list of entries to be enabled or disabled by default
+        This only affects the entries on first setup of the integration."""
+
+        for entry in entries:
+            entry.entity_description = replace(entry.entity_description, entity_registry_enabled_default=enabled)
+
+    @staticmethod
+    def set_entity_registry_enabled_defaults() -> None:
+        """Set default enabled entities based on the user's options."""
+        EntityDescriptionHelper._set_entity_registry_enabled_default(BaseEntryList.ENABLED_BY_DEFAULT_INVERTER_DATA, True)
+        EntityDescriptionHelper._set_entity_registry_enabled_default(BaseEntryList.ENABLED_BY_DEFAULT_CLASSIC, True)
+        EntityDescriptionHelper._set_entity_registry_enabled_default(BaseEntryList.ENABLED_BY_DEFAULT_CLASSIC_NON_REGISTERS, True)

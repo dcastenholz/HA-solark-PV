@@ -5,16 +5,21 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity import EntityCategory
 
 from ..data import SolArkData
-from ..entry_map.sensor_entry import ConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
 
 class SolArkOptionEntityMixin:
     """Mixin for logging Sol-Ark configuration option changes."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_has_entity_name = True
+    _attr_entity_registry_enabled_default = True
 
     _entry: ConfigEntry
     option_key: str
@@ -34,7 +39,7 @@ class SolArkOptionEntityMixin:
             return
 
         _LOGGER.debug(
-            "Option changed: %s (%s): %s -> %s",
+            "Option changed: %s (%s): %s => %s",
             self.option_key,
             self._entry.title,
             old_value,

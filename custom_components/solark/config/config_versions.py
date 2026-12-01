@@ -16,6 +16,8 @@ from .config_schema import CONF_MAX_STALE_DATA_AGE_SECONDS
 if TYPE_CHECKING:
     from .config_data import ConfigData
 
+
+# TODO - Only needed it using PBix config.
 class ConfigVersions:
     """Helpers for migrating and serializing config entry versions."""
 
@@ -24,7 +26,6 @@ class ConfigVersions:
         """Migrate a config entry to the current version."""
         if entry.version == 1:
             await ConfigVersions.migrate_entities_v1_to_v2(hass, entry)
-
 
     @staticmethod
     async def migrate_entities_v1_to_v2(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -37,9 +38,7 @@ class ConfigVersions:
             # TODO - validate this!!!
             # Example: rename entity_id
             if unique_id.endswith("_totalgrid_e"):
-                new_entity_id = entity.entity_id.replace(
-                    "total_grid_breaker_energy", "total_inverter_energy"
-                )
+                new_entity_id = entity.entity_id.replace("total_grid_breaker_energy", "total_inverter_energy")
 
                 registry.async_update_entity(
                     entity.entity_id,

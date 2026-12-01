@@ -1,13 +1,8 @@
 """Helpers for setting default enabled SolArk sensors."""
 
-from homeassistant.config_entries import ConfigEntry
-
-from ..config.config_schema import CONF_OPTION_READ_TIME_OF_USE_REGISTERS
 from ..entry_map.base_entry import BaseEntry
-from ..entry_map.base_map import BaseMap
 from ..entry_map.register_collection import RegisterCollection
 from ..entry_map.register_range import RegisterRange
-from ..helpers.entity_description_helper import EntityDescriptionHelper
 from ..maps.solark_metrics_map import SolArkMetricsMap
 from ..maps.solark_register_map import SolArkRegisterMap
 from ..maps.solark_sensor_map import SolArkSensorMap
@@ -89,26 +84,7 @@ class BaseEntryList:
             # RegisterRange(SolArkRegisterMap.BATT_CHARGE_CURRENT_LIMIT),  # R230
             # RegisterRange(SolArkRegisterMap.TIMEOFUSE_ENABLED_RAW),  # R248
             RegisterRange(SolArkRegisterMap.GRIDL1N_V, SolArkRegisterMap.TIMEOFUSE_ENABLED_RAW),  # R150 - R248
-            TIME_OF_USE_REGISTER_RANGE,  # R250 - R279
+            # TIME_OF_USE_REGISTER_RANGE,  # R250 - R279
             RegisterRange(SolArkRegisterMap.BMS_CHARGING_VOLTAGE, SolArkRegisterMap.BMS_TEMP),  # R312 - R319
         ]
     )
-
-    @staticmethod
-    def _set_enabled_by_default(entries: list[BaseEntry], enabled: bool) -> None:
-        EntityDescriptionHelper.set_map_entity_registry_enabled_default(entries, enabled)
-
-    @classmethod
-    def set_config_enabled_by_default(cls, entry: ConfigEntry) -> None:
-        """Set default enabled entities based on the user's options."""
-        cls._set_enabled_by_default(cls.ENABLED_BY_DEFAULT_INVERTER_DATA, True)
-        cls._set_enabled_by_default(cls.ENABLED_BY_DEFAULT_CLASSIC, True)
-        cls._set_enabled_by_default(cls.ENABLED_BY_DEFAULT_CLASSIC_NON_REGISTERS, True)
-
-        enable_tou = entry.options.get(CONF_OPTION_READ_TIME_OF_USE_REGISTERS, False)
-        cls._set_enabled_by_default(cls.TIME_OF_USE_REGISTER_COLLECTION, enable_tou)
-
-    @classmethod
-    def set_map_enabled_by_default(cls, base_map: BaseMap) -> None:
-        """Set all entries in a map as enabled by default."""
-        EntityDescriptionHelper.set_map_entity_registry_enabled_default(base_map, True)
