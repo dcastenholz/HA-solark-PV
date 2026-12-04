@@ -4,7 +4,7 @@ import { customElement, property, state } from "lit/decorators.js";
 
 import type { HomeAssistant } from "custom-card-helpers";
 
-interface SolArkOptions {
+interface SolArkOptionsData {
   read_time_of_use_registers: boolean;
   enable_register_writes: boolean;
   extended_data_metrics: boolean;
@@ -20,10 +20,10 @@ export class SolArkOptions extends LitElement {
   public configEntryId!: string;
 
   @property({ attribute: false })
-  public options!: SolArkOptions;
+  public options!: SolArkOptionsData;
 
   @state()
-  private _draft!: SolArkOptions;
+  private _draft!: SolArkOptionsData;
 
   @state()
   private _saving = false;
@@ -38,7 +38,7 @@ export class SolArkOptions extends LitElement {
   }
 
   private _setBoolean(
-    key: keyof SolArkOptions,
+    key: keyof SolArkOptionsData,
     event: Event,
   ) {
     const target = event.currentTarget as HTMLInputElement;
@@ -63,14 +63,12 @@ export class SolArkOptions extends LitElement {
     this._error = undefined;
 
     try {
-      // Start the integration's options flow.
       const flow = await this.hass.callApi<any>(
         "POST",
         "config/config_entries/options/flow",
         { handler: this.configEntryId },
       );
 
-      // Submit the options to the flow.
       await this.hass.callApi(
         "POST",
         `config/config_entries/options/flow/${flow.flow_id}`,
@@ -88,9 +86,7 @@ export class SolArkOptions extends LitElement {
   protected render() {
     return html`
       <ha-card header="SolArk Configuration">
-
         <div class="content">
-
           <div class="option">
             <div class="description">
               <div class="name">Read time-of-use registers</div>
@@ -165,7 +161,6 @@ export class SolArkOptions extends LitElement {
           >
             Save
           </ha-button>
-
         </div>
       </ha-card>
     `;

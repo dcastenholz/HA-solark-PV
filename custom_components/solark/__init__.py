@@ -18,7 +18,12 @@ from .data import SolArkData
 from .helpers.entity_description_helper import EntityDescriptionHelper
 
 _LOGGER = logging.getLogger(__name__)
-PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR, Platform.SWITCH, Platform.NUMBER]
+PLATFORMS: list[Platform] = [
+    Platform.BINARY_SENSOR,
+    Platform.SENSOR,
+    Platform.SWITCH,
+    Platform.NUMBER,
+]
 
 # TODO - Complete version logic and delete this
 ALLOW_VERSION_UPDATE: bool = False
@@ -87,35 +92,41 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the Sol-Ark integration frontend panel."""
 
-    _LOGGER.warning("Sol-Ark async_setup called")
+    _LOGGER.info("Sol-Ark async_setup called")
 
     frontend_path = Path(__file__).parent / "user_interface"
     javascript_file = frontend_path / "solark-panel.js"
-    panel_url = f"/{DOMAIN}-panel"
+    static_url = f"/{DOMAIN}-panel-static"
 
-    _LOGGER.warning("Frontend directory: %s", frontend_path)
-    _LOGGER.warning("Frontend directory exists: %s", frontend_path.is_dir())
-    _LOGGER.warning("Panel JavaScript exists: %s", javascript_file.is_file())
+    _LOGGER.info("Frontend directory: %s", frontend_path)
+    _LOGGER.info("Frontend directory exists: %s", frontend_path.is_dir())
+    _LOGGER.info("Panel JavaScript exists: %s", javascript_file.is_file())
+    _LOGGER.info(
+        "Registering Sol-Ark frontend static directory: %s", frontend_path.resolve()
+    )
+    _LOGGER.info(
+        "Registering Sol-Ark panel JavaScript file: %s", javascript_file.resolve()
+    )
 
     await hass.http.async_register_static_paths(
         [
             StaticPathConfig(
-                panel_url,
+                static_url,
                 str(frontend_path),
                 cache_headers=False,
             )
         ]
     )
 
-    _LOGGER.warning("Registered Sol-Ark static path: %s", panel_url)
+    _LOGGER.warning("Registered Sol-Ark static path: %s", static_url)
 
     await panel_custom.async_register_panel(
         hass,
         webcomponent_name="solark-panel",
-        frontend_url_path="solark",
+        frontend_url_path="solark-panel",
         sidebar_title="Sol-Ark",
         sidebar_icon="mdi:solar-power",
-        module_url=f"{panel_url}/solark-panel.js",
+        module_url=f"{static_url}/solark-panel.js",
         embed_iframe=False,
         require_admin=False,
     )
