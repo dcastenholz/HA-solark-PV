@@ -2,7 +2,7 @@
   "name": "Sol-Ark PV Inverter",
   "render_readme": true,
   "iot_class": "local_polling",
-  "homeassistant": "2023.2.0",
+  "homeassistant": "2026.3.0",
   "content_in_root": false,
   "domains": ["sensor"]
 }
