@@ -1,0 +1,5 @@
+extend = "../../../pyproject.toml"
+line-length = 200
+
+[format]
+skip-magic-trailing-comma = true

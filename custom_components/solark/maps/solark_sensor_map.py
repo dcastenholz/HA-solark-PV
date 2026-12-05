@@ -165,7 +165,7 @@ def time_of_use_enabled_data_updated(entry: "SensorEntry_NoSet[bool]", runtime_d
 
 
 class SolArkSensorMap(SensorMap):
-    """Class that declares sensors that need custom code to process other data"""
+    """Class that declares sensors that need custom code to process other data."""
 
     # ----------------------------------
     # Post processed sensor definitions
@@ -174,12 +174,7 @@ class SolArkSensorMap(SensorMap):
     MPPT_INFO = DiagnosticEntry(key="info_mppt_count", name="MPPT Count", set_sensor_value=info_mppt_count_data_updated)
     PHASE_INFO = DiagnosticEntry(key="info_phase_count", name="Phase Count", set_sensor_value=info_phase_count_data_updated)
     SYSTEM_DATE_TIME = SensorEntry_NoSet(
-        key="system_date_time",
-        name="System Date Time",
-        icon="mdi:clock",
-        sensor_class=SensorClass.DATETIME,
-        exclude_from_recorder=True,
-        set_sensor_value=system_date_time_data_updated,
+        key="system_date_time", name="System Date Time", icon="mdi:clock", sensor_class=SensorClass.DATETIME, exclude_from_recorder=True, set_sensor_value=system_date_time_data_updated
     )
 
     # TODO - Add 2 separate sensors or get concensus on changing entiity name(s) to match the SolArk documentation.

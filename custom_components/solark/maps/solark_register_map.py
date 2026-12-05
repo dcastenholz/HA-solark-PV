@@ -2,9 +2,7 @@
 
 from typing import TypeVar
 
-from homeassistant.const import (
-    EntityCategory,
-)
+from homeassistant.const import EntityCategory
 
 from .._sensor.sensor_entity_description import NativeUnit
 from ..entry_map.base_entry import BaseRegisterEntry
@@ -43,15 +41,7 @@ class SolArkRegisterMap(RegisterMap):
     INFO_FIRMWARE_M = RawInfoEntry(address=13, key="info_firmware_m", name="Firmware Control Board", icon="mdi:information-outline")
     INFO_FIRMWARE_C = RawInfoEntry(address=14, key="info_firmware_c", name="Firmware Communication Board", icon="mdi:information-outline")
     # TODO - Check this. Value is too high.
-    INFO_RATED_POWER = PowerEntry(
-        address=16,
-        key="info_rated_power",
-        scale=0.1,
-        name="Rated Power",
-        icon="mdi:solar-power",
-        data_type=DataType.UINT32,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    )
+    INFO_RATED_POWER = PowerEntry(address=16, key="info_rated_power", scale=0.1, name="Rated Power", icon="mdi:solar-power", data_type=DataType.UINT32, entity_category=EntityCategory.DIAGNOSTIC)
     INFO_MPPT_PHASE_COUNTS_RAW = RawInfoEntry(address=18, key="info_mppt_phase_raw", name="MPPT & Phase")
 
     SYSTEM_TIME_YM_RAW = RawValueSystemTimeEntry(address=22, key="system_time_ym_raw", name="System Time Year Month")
@@ -78,18 +68,8 @@ class SolArkRegisterMap(RegisterMap):
     ACHS_TEMPC = TemperatureEntry(address=91, key="achstempc", name="AC Heatsink Temperature")
     # TODO - The keys for some registers are very misleading. Review and rename, handling history.
     TOTALINV_E = EnergyEntry(address=96, key="totalinv_e", name="Total PV Energy", data_type=DataType.INT32)
-    FAULT_INFO_RAW = RawInfoEntry(
-        address=103, key="fault_info_raw", name="Inverter Fault Information", data_type=DataType.UINT64, icon="mdi:message-alert-outline"
-    )
-    CORR_BATT_CAP = RegisterIntEntry(
-        address=107,
-        key="corr_batt_cap",
-        name="Corrected Battery Capacity",
-        data_type=DataType.UINT16,
-        icon="mdi:battery",
-        native_unit=NativeUnit.AH,
-        state_class=None,
-    )
+    FAULT_INFO_RAW = RawInfoEntry(address=103, key="fault_info_raw", name="Inverter Fault Information", data_type=DataType.UINT64, icon="mdi:message-alert-outline")
+    CORR_BATT_CAP = RegisterIntEntry(address=107, key="corr_batt_cap", name="Corrected Battery Capacity", data_type=DataType.UINT16, icon="mdi:battery", native_unit=NativeUnit.AH, state_class=None)
     DAILYPV_E = EnergyTotalIncreasingEntry(address=108, key="dailypv_e", name="Daily PV Energy", data_type=DataType.UINT16)
 
     PV1_V = PVVoltageEntry(address=109, key="pv1_v", name="PV1 Voltage")
@@ -155,9 +135,7 @@ class SolArkRegisterMap(RegisterMap):
 
     BATT_MEASURE_MODE_RAW = RawValueEntry(address=213, key="batt_measure_mode_raw", name="Battery Measurement Mode Raw Value", data_type=DataType.UINT16)
     # TODO - Add 214 to 232
-    BATT_CHARGE_CURRENT_LIMIT = BatteryCurrentEntry(
-        address=230, key="battery_charge_current_limit", name="Battery Charge Current Limit", data_type=DataType.UINT16
-    )
+    BATT_CHARGE_CURRENT_LIMIT = BatteryCurrentEntry(address=230, key="battery_charge_current_limit", name="Battery Charge Current Limit", data_type=DataType.UINT16)
 
     # ----------------------------
     # Time of use

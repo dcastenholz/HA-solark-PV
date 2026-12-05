@@ -1,8 +1,5 @@
 """Metrics sensor map for SolArk."""
 
-# ruff: line-length = 160
-# pylint: max-line-length=160
-
 from ..coordinator.coordinator_metrics import CoordinatorMetrics as CM
 from ..entry_map.binary_sensor_entry import MetricsSuccessFailureEntry
 from ..entry_map.sensor_entry import MetricsEntry
@@ -10,7 +7,7 @@ from ..entry_map.sensor_map import SensorMap
 
 
 class SolArkMetricsMap(SensorMap):
-    """Class that declares performance metric sensors"""
+    """Class that declares performance metric sensors."""
 
     # For backwards compatibility.
     # New underlying count property will not roll over under normal conditions.
@@ -28,17 +25,11 @@ class SolArkMetricsMap(SensorMap):
     READ_DURATION = MetricsEntry(key="metric_modbus_data_read_duration", name="Modbus Data Read Duration", metric=CM.last_data_read_attempt_duration)
     UPDATE_DURATION = MetricsEntry(key="metric_data_update_duration", name="Data Update Duration", metric=CM.last_data_update_attempt_duration)
 
-    READ_SUCCESSFUL_TIMESTAMP = MetricsEntry(
-        key="metric_modbus_data_read_timestamp", name="Last Successful Modbus Data Read", metric=CM.last_data_read_timestamp
-    )
+    READ_SUCCESSFUL_TIMESTAMP = MetricsEntry(key="metric_modbus_data_read_timestamp", name="Last Successful Modbus Data Read", metric=CM.last_data_read_timestamp)
     UPDATE_SUCCESSFUL_TIMESTAMP = MetricsEntry(key="metric_data_updated_timestamp", name="Last Successful Data Update", metric=CM.last_data_updated_timestamp)
 
-    READ_FAILED_TIMESTAMP = MetricsEntry(
-        key="metric_modbus_data_read_failed_timestamp", name="Last Failed Modbus Data Read", metric=CM.last_data_read_failed_timestamp
-    )
-    UPDATE_FAILED_TIMESTAMP = MetricsEntry(
-        key="metric_data_update_failed_timestamp", name="Last Failed Data Update", metric=CM.last_data_update_failed_timestamp
-    )
+    READ_FAILED_TIMESTAMP = MetricsEntry(key="metric_modbus_data_read_failed_timestamp", name="Last Failed Modbus Data Read", metric=CM.last_data_read_failed_timestamp)
+    UPDATE_FAILED_TIMESTAMP = MetricsEntry(key="metric_data_update_failed_timestamp", name="Last Failed Data Update", metric=CM.last_data_update_failed_timestamp)
 
     UPDATE_RETURN_TYPE = MetricsEntry(key="metric_data_update_return_type", name="Data Update Returned", metric=CM.last_returned_data_type)
 
