@@ -44,6 +44,8 @@ export class SolArkOptions extends LitElement {
     const target = event.currentTarget as HTMLInputElement;
 
     this._draft = {
+
+
       ...this._draft,
       [key]: target.checked,
     };
@@ -72,10 +74,20 @@ export class SolArkOptions extends LitElement {
       await this.hass.callApi(
         "POST",
         `config/config_entries/options/flow/${flow.flow_id}`,
-        { user_input: this._draft },
+        this._draft,
       );
 
-      this.options = { ...this._draft };
+      this.options = await this.hass.callWS<SolArkOptionsData>({
+        type: "solark/get_options",
+        entry_id: this.configEntryId,
+      });
+      this.dispatchEvent(
+        new CustomEvent<SolArkOptionsData>("options-saved", {
+          detail: this.options,
+          bubbles: true,
+          composed: true,
+        }),
+      );
     } catch (err) {
       this._error = String(err);
     } finally {
