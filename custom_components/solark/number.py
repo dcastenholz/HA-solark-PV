@@ -64,7 +64,7 @@ class SolArkOptionNumber(SolArkOptionEntityMixin, NumberEntity):
 
         old_value = self.native_value
         new_value = int(value)
-        await self.async_after_option_changed(new_value)
+
         self._log_option_change(old_value, new_value)
 
         self.hass.config_entries.async_update_entry(
