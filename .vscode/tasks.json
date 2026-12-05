@@ -1,0 +1,17 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "SolArk: Install and Build",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        "scripts/build-frontend.sh"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder:config}"
+      },
+      "problemMatcher": []
+    }
+  ]
+}
