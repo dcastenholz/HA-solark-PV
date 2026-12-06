@@ -97,7 +97,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     register_commands(hass)
 
-    frontend_path = Path(__file__).parent / "user_interface"
+    frontend_path = Path(__file__).parent / "ui"
     javascript_file = frontend_path / "solark-panel.js"
     static_url = f"/{DOMAIN}-panel-static"
 

@@ -125,4 +125,4 @@ pyproject.toml
 
 node_modules
 package*.json
-custom_components/solark/user_interface/
+custom_components/solark/ui/

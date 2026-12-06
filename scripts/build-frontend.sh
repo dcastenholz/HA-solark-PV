@@ -4,7 +4,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-UI_DIR="$REPO_ROOT/user_interface"
+UI_DIR="$REPO_ROOT/ui"
 
 cd "$REPO_ROOT"
 

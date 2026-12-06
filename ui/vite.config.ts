@@ -20,7 +20,7 @@ export default defineConfig({
     },
     outDir: resolve(
       configDir,
-      "../custom_components/solark/user_interface"
+      "../custom_components/solark/ui"
     ),
     emptyOutDir: false,
     sourcemap: true,
