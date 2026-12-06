@@ -1,1 +1,1 @@
-# intentionally empty
+"""Package marker."""
