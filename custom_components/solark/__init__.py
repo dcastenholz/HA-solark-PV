@@ -100,6 +100,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     frontend_path = Path(__file__).parent / "ui"
     javascript_file = frontend_path / "solark-panel.js"
     static_url = f"/{DOMAIN}-panel-static"
+    panel_version = javascript_file.stat().st_mtime_ns if javascript_file.is_file() else "not-built"
+    panel_module_url = f"{static_url}/solark-panel.js?v={panel_version}"
 
     _LOGGER.info("Frontend directory: %s", frontend_path)
     _LOGGER.info("Frontend directory exists: %s", frontend_path.is_dir())
@@ -125,7 +127,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         frontend_url_path="solark-panel",
         sidebar_title="Sol-Ark",
         sidebar_icon="mdi:solar-power",
-        module_url=f"{static_url}/solark-panel.js",
+        module_url=panel_module_url,
         embed_iframe=False,
         require_admin=False,
     )

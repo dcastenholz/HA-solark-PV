@@ -1,22 +1,31 @@
 import { LitElement, html, css, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
 import type { HomeAssistant } from "custom-card-helpers";
 import "./components/solark-options.js";
 
 type SolArkOptionsData = {
   read_time_of_use_registers: boolean;
   enable_register_writes: boolean;
-  extended_data_metrics: boolean;
+  enable_extended_data_metrics: boolean;
   max_registers_per_read: number;
+};
+
+type SolArkOptionKey = keyof SolArkOptionsData;
+type SolArkOptionEntityIds = Record<SolArkOptionKey, string | null>;
+type EntityRegistryEntry = {
+  entity_id: string;
+  unique_id: string;
+  platform: string;
+  config_entry_id: string | null;
 };
 
 type ConfigEntry = {
   entry_id: string;
   domain: string;
   options: SolArkOptionsData;
+  optionEntityIds: SolArkOptionEntityIds;
 };
 
-@customElement("solark-panel")
 export class SolarkPanel extends LitElement {
   @property({ attribute: false })
   public hass?: HomeAssistant;
@@ -77,11 +86,40 @@ export class SolarkPanel extends LitElement {
       });
             if (entries.length === 1 && entries[0].domain === "solark") {
                         const entry = entries[0];
-        const options = await this.hass.callWS<SolArkOptionsData>({
-          type: "solark/get_options",
-          entry_id: entry.entry_id,
-        });
-        this._entry = { ...entry, options };
+        const [options, entities] = await Promise.all([
+          this.hass.callWS<SolArkOptionsData>({
+            type: "solark/get_options",
+            entry_id: entry.entry_id,
+          }),
+          this.hass.callWS<EntityRegistryEntry[]>({
+            type: "config/entity_registry/list",
+          }),
+        ]);
+        const optionKeys: SolArkOptionKey[] = [
+          "read_time_of_use_registers",
+          "enable_register_writes",
+          "enable_extended_data_metrics",
+          "max_registers_per_read",
+        ];
+        const entityIds = Object.fromEntries(
+          optionKeys.map((key) => {
+            const entityDomain =
+              key === "max_registers_per_read" ? "number" : "switch";
+            const entity = entities.find(
+              (candidate) =>
+                candidate.config_entry_id === entry.entry_id &&
+                candidate.platform === "solark" &&
+                candidate.unique_id === `${entry.entry_id}_${key}` &&
+                candidate.entity_id.startsWith(`${entityDomain}.`),
+            );
+            return [key, entity?.entity_id ?? null];
+          }),
+        ) as SolArkOptionEntityIds;
+        this._entry = {
+          ...entry,
+          options,
+          optionEntityIds: entityIds,
+        };
       } else {
                 this._entryError = entries.length
           ? "Multiple Sol-Ark entries were found; options cannot be selected safely."
@@ -94,7 +132,7 @@ export class SolarkPanel extends LitElement {
     }
   }
 
-  private _handleOptionsSaved(event: CustomEvent<SolArkOptionsData>) {
+  private _handleOptionsUpdated(event: CustomEvent<SolArkOptionsData>) {
     if (this._entry) {
       this._entry = { ...this._entry, options: event.detail };
     }
@@ -124,10 +162,15 @@ export class SolarkPanel extends LitElement {
               .hass=${this.hass}
               .configEntryId=${this._entry.entry_id}
               .options=${this._entry.options}
-              @options-saved=${(event: CustomEvent<SolArkOptionsData>) =>
-                this._handleOptionsSaved(event)}
+              .entityIds=${this._entry.optionEntityIds}
+              @options-updated=${(event: CustomEvent<SolArkOptionsData>) =>
+                this._handleOptionsUpdated(event)}
             ></solark-options>`
           : html`<div class="banner">${this._entryError ?? "Loading Sol-Ark options…"}</div>`}
     `;
   }
+}
+
+if (!customElements.get("solark-panel")) {
+  customElements.define("solark-panel", SolarkPanel);
 }

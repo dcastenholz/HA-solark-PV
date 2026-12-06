@@ -10,10 +10,6 @@ export default defineConfig({
     lib: {
       entry: {
         "solark-panel": resolve(configDir, "src/solark-panel.ts"),
-        "solark-options": resolve(
-          configDir,
-          "src/components/solark-options.ts"
-        ),
       },
       formats: ["es"],
       fileName: (_format, entryName) => `${entryName}.js`,
@@ -22,7 +18,7 @@ export default defineConfig({
       configDir,
       "../custom_components/solark/ui"
     ),
-    emptyOutDir: false,
+    emptyOutDir: true,
     sourcemap: true,
   },
 });
