@@ -9,6 +9,7 @@ from ..data import SolArkData
 
 _LOGGER = logging.getLogger(__name__)
 
+
 class SolArkDeviceInfo:
     """Helpers for updating the device registry entry."""
 
@@ -29,7 +30,6 @@ class SolArkDeviceInfo:
                 )
                 _LOGGER.debug("Wrote to device: %s", kwargs)
 
-
         runtime_data.hass.loop.call_soon_threadsafe(_do_update)
 
     @staticmethod
@@ -48,7 +48,6 @@ class SolArkDeviceInfo:
 
         SolArkDeviceInfo._update_device(runtime_data, serial_number=serial_number)
         _LOGGER.debug("Wrote Serial Number to device.")
-
 
     @staticmethod
     def set_serial_number(runtime_data: SolArkData, serial_number: str) -> None:

@@ -44,6 +44,7 @@ class NativeUnit(Enum):
 @dataclass(kw_only=True, frozen=True)
 class SolArkSensorEntityDescription(SensorEntityDescription):
     """SolArk-specific sensor description."""
+
     sensor_class: SensorClass = SensorClass.COORDINATOR
     # TODO - Is this needed at all???
     # description: str | None = None
@@ -71,11 +72,9 @@ class SolArkSensorEntityDescription(SensorEntityDescription):
             "exclude_from_recorder",
             "should_poll",
             "name_prefix",
-
             # SensorEntityDescription
             "device_class",
             "state_class",
-
             # EntityDescription
             "icon",
             "entity_registry_enabled_default",
@@ -86,8 +85,7 @@ class SolArkSensorEntityDescription(SensorEntityDescription):
             "key": key,
             "name": name,
             "entry_class": entry_class,
-            **{k: v for k, v in opts.items()
-            if k in passthrough and v is not None},
+            **{k: v for k, v in opts.items() if k in passthrough and v is not None},
         }
 
         # -----------------------------
@@ -101,7 +99,7 @@ class SolArkSensorEntityDescription(SensorEntityDescription):
             try:
                 precision = max(0, int(round(-math.log10(scale))))
                 base_kwargs["suggested_display_precision"] = precision
-            except (ValueError, OverflowError):
+            except ValueError, OverflowError:
                 pass  # ignore invalid scale
 
         # -----------------------------

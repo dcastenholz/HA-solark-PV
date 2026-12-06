@@ -215,7 +215,11 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
                 await self.hass.async_add_executor_job(map_processor.post_process_metrics_maps)
 
                 # Publish the freshly read data without using the cached-data fallback.
-                return_data = self._runtime_data.register_map.data | self._runtime_data.calculated_sensor_map.data | self._runtime_data.metrics_map.data
+                return_data = (
+                    self._runtime_data.register_map.data
+                    | self._runtime_data.calculated_sensor_map.data
+                    | self._runtime_data.metrics_map.data
+                )
                 self.coordinator_metrics.on_data_update_result(True)
                 self.coordinator_metrics.on_return_realtime_data()
                 self.async_set_updated_data(return_data)
@@ -320,7 +324,10 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
             tou_keys = {entry.key for entry in BaseEntryList.TIME_OF_USE_REGISTER_COLLECTION}
 
             updates = {
-                key: value for data in (register_map.data, self._runtime_data.calculated_sensor_map.data) for key, value in data.items() if key in tou_keys
+                key: value
+                for data in (register_map.data, self._runtime_data.calculated_sensor_map.data)
+                for key, value in data.items()
+                if key in tou_keys
             }
 
             # Publish the partial update, preserving all other coordinator data.

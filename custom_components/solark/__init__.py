@@ -104,12 +104,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     _LOGGER.info("Frontend directory: %s", frontend_path)
     _LOGGER.info("Frontend directory exists: %s", frontend_path.is_dir())
     _LOGGER.info("Panel JavaScript exists: %s", javascript_file.is_file())
-    _LOGGER.info(
-        "Registering Sol-Ark frontend static directory: %s", frontend_path.resolve()
-    )
-    _LOGGER.info(
-        "Registering Sol-Ark panel JavaScript file: %s", javascript_file.resolve()
-    )
+    _LOGGER.info("Registering Sol-Ark frontend static directory: %s", frontend_path.resolve())
+    _LOGGER.info("Registering Sol-Ark panel JavaScript file: %s", javascript_file.resolve())
 
     await hass.http.async_register_static_paths(
         [

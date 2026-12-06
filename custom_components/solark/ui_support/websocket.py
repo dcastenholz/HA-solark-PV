@@ -17,9 +17,7 @@ from ..const import DOMAIN
 async def websocket_get_options(hass, connection, msg) -> None:
     """Return the saved options for a Sol-Ark config entry."""
     if not connection.user.is_admin:
-        raise HomeAssistantError(
-            "Administrator access is required to read integration options."
-        )
+        raise HomeAssistantError("Administrator access is required to read integration options.")
 
     entry = hass.config_entries.async_get_entry(msg["entry_id"])
     if entry is None or entry.domain != DOMAIN:

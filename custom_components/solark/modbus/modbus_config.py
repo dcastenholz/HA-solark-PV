@@ -42,6 +42,7 @@ class ModbusConfig:
             self.host = config_data.tcp_host
             self.port = config_data.tcp_port
 
+
 # TODO - Remove if unused
 def validate_tcp_host_1(value: str) -> str:
     """Validate a hostname usable by a TCP Modbus client."""
@@ -59,10 +60,8 @@ def validate_tcp_host_1(value: str) -> str:
     return host
 
 
+HOSTNAME_RE = re.compile(r"^(?=.{1,253}$)([a-zA-Z0-9-]{1,63}\.)*[a-zA-Z0-9-]{1,63}$")
 
-HOSTNAME_RE = re.compile(
-    r"^(?=.{1,253}$)([a-zA-Z0-9-]{1,63}\.)*[a-zA-Z0-9-]{1,63}$"
-)
 
 def is_valid_tcp_host(value: str) -> bool:
     """Return True if value is a valid TCP hostname, IPv4, or IPv6 address."""
@@ -91,9 +90,11 @@ def is_valid_tcp_host(value: str) -> bool:
 
     return False
 
+
 def is_valid_tcp_port(tcp_port: int):
     """Return True if value is a valid TCP port."""
     return tcp_port >= 1 and tcp_port <= MAX_PORT_NUMBER
+
 
 def is_valid_rtu_port(rtu_port: str) -> bool:
     """Return True if value is a plausible RTU serial port."""
@@ -107,6 +108,7 @@ def is_valid_rtu_port(rtu_port: str) -> bool:
 
     return True
 
+
 def rtu_port_exists(rtu_port: str) -> bool:
     """Return True if the serial port exists on this system."""
     # TODO - Should we add this in???
@@ -117,6 +119,7 @@ def rtu_port_exists(rtu_port: str) -> bool:
 
     available = {p.device for p in list_ports.comports()}
     return rtu_port in available
+
 
 def is_valid_device_id(device_id: int):
     """Return True if value is a valid Modbus device ID."""

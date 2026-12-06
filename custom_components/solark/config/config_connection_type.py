@@ -10,6 +10,7 @@ class ConnectionType(str, Enum):
     TCP = "tcp"
     RTU = "rtu"
 
+
 CONF_CONNECTION_TYPE = "connection_type"
 
 # TODO - Do we really want these???

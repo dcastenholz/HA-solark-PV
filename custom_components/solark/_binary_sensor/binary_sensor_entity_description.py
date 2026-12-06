@@ -10,12 +10,14 @@ from .binary_sensor_dynamic_value_set import BinarySensorDynamicValueSet
 if TYPE_CHECKING:
     from ..entry_map.binary_sensor_entry import BaseBinarySensorEntry
 
+
 # ----------------------------------
 # Sensor Entity Description
 # ----------------------------------
 @dataclass(kw_only=True, frozen=True)
 class SolArkBinarySensorEntityDescription(BinarySensorEntityDescription):
     """SolArk-specific sensor description."""
+
     # TODO - Is this needed at all???
     description: str | None = None
     # TODO - Is this needed at all???
@@ -44,10 +46,8 @@ class SolArkBinarySensorEntityDescription(BinarySensorEntityDescription):
             "exclude_from_recorder",
             "should_poll",
             "name_prefix",
-
             # BinarySensorEntityDescription
             "device_class",
-
             # EntityDescription
             "icon",
             "entity_registry_enabled_default",
@@ -58,8 +58,7 @@ class SolArkBinarySensorEntityDescription(BinarySensorEntityDescription):
             "key": key,
             "name": name,
             "entry_class": entry_class,
-            **{k: v for k, v in opts.items()
-            if k in passthrough and v is not None},
+            **{k: v for k, v in opts.items() if k in passthrough and v is not None},
         }
 
         unit = opts.get("native_unit")

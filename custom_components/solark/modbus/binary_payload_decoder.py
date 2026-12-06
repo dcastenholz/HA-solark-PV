@@ -8,6 +8,7 @@ from pymodbus.exceptions import ParameterException
 
 _LOGGER = logging.getLogger(__name__)
 
+
 class BinaryPayloadDecoder:
     """Custom Solark BinaryPayloadDecoder to replace the deprecated one from pymodbus.
     Word order and byte order are SolArk specific.
@@ -74,10 +75,7 @@ class BinaryPayloadDecoder:
             The decoded integer value.
         """
         if self._pointer + size > len(self._payload):
-            raise ValueError(
-                f"Decoder buffer overrun: need {size} bytes at {self._pointer}, "
-                f"payload length {len(self._payload)}"
-            )
+            raise ValueError(f"Decoder buffer overrun: need {size} bytes at {self._pointer}, payload length {len(self._payload)}")
 
         start = self._pointer
         self._pointer += size

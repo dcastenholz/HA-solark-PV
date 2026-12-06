@@ -48,7 +48,9 @@ def add_sensor_entities(runtime_data: SolArkData, keys: set[str]) -> None:
     if runtime_data.sensor_add_entities is None:
         raise RuntimeError("Sensor entity callback has not been initialized")
 
-    descriptions = [description for description in runtime_data.descriptions_of_type(SolArkSensorEntityDescription) if description.key in keys]
+    descriptions = [
+        description for description in runtime_data.descriptions_of_type(SolArkSensorEntityDescription) if description.key in keys
+    ]
 
     if not descriptions:
         return
