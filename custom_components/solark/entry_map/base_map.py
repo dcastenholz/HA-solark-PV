@@ -105,6 +105,7 @@ class BaseMap(Generic[TEntry], ABC):
 
     # ---- shared API ----
     def __iter__(self) -> Iterator[TEntry]:
+        """Iterate over this map's entries."""
         return iter(self._entries)
 
     @property

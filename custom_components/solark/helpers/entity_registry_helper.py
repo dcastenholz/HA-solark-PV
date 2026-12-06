@@ -1,3 +1,5 @@
+"""Helpers for managing Sol-Ark entity registry entries."""
+
 from typing import TYPE_CHECKING
 
 # from homeassistant.helpers import entity_registry as er
@@ -19,6 +21,7 @@ class EntityRegistryHelper:
     entry: ConfigEntry
 
     def __init__(self, runtime_data: SolArkData):
+        """Initialize the helper with Sol-Ark runtime data."""
         self.runtime_data = runtime_data
         self.entry = runtime_data.config_entry
 

@@ -23,6 +23,7 @@ class SolArkOptionEntityMixin:
     option_key: str
 
     def __init__(self, entry: ConfigEntry, device_info: DeviceInfo) -> None:
+        """Initialize the option entity for a config entry."""
         self._entry = entry
         self._attr_device_info = device_info
 

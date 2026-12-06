@@ -64,28 +64,11 @@ class RegisterEntryOptional(TypedDict, total=False):
 class BaseRegisterSensorEntry(
     Generic[TSensorValue], BaseRegisterEntry[SolArkSensorEntityDescription, TSensorValue], SensorMixin[TSensorValue], ABC
 ):
-    """BaseRegisterSensorEntry[TSensorValue]
-
-        Type Parameters:
-            TSensorValue: the type of the sensor display value.
-
-    Abstract base class for all modbus register-backed sensors.
-    """
+    """Base class for registry based sensors."""
 
 
 class RegisterNumericEntry(Generic[TSensorValue], BaseRegisterSensorEntry[TSensorValue], ABC):
-    """RegisterNumericEntry[TRegisterValue, TSensorValue]
-
-        Type Parameters:
-            TRegisterValue: the type of the decoded value from the register.
-            TSensorValue: the type of the sensor display value.
-
-    Abstract base class for all modbus integer register backed numeric sensors.
-
-        Adds:
-            data type
-            the length of the register range to read for all numeric entries
-    """
+    """Base class for all numeric value registrer based sensors."""
 
     data_type: DataType
 

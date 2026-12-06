@@ -43,7 +43,9 @@ class EntityDescriptionFactory(Protocol, Generic[TEntityDescription_co, EntryT_c
         name: str | None,
         entry_class: EntryT_contra,
         opts: dict[str, Any],
-    ) -> TEntityDescription_co: ...
+    ) -> TEntityDescription_co:
+        """Create an entity description from entry configuration."""
+        ...
 
 
 TEntityDescriptionFactory = TypeVar("TEntityDescriptionFactory", bound=EntityDescriptionFactory[Any, Any])

@@ -1,3 +1,5 @@
+"""Shared entity description behavior for Sol-Ark map entries."""
+
 from typing import Any, Generic
 
 from .register_value_types import EntityDescriptionFactory, TEntityDescription, TSensorValue

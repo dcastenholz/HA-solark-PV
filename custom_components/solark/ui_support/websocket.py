@@ -1,3 +1,5 @@
+"""WebSocket commands for the Sol-Ark user interface."""
+
 import voluptuous as vol
 
 from homeassistant.components import websocket_api
@@ -27,4 +29,5 @@ async def websocket_get_options(hass, connection, msg) -> None:
 
 
 def register_commands(hass: HomeAssistant) -> None:
+    """Register the Sol-Ark WebSocket commands."""
     websocket_api.async_register_command(hass, websocket_get_options)

@@ -84,4 +84,5 @@ class SolArkMaxRegistersPerReadNumber(SolArkOptionNumber):
     _attr_native_max_value = MAX_MAX_REGISTERS_PER_READ
 
     async def async_after_option_changed(self, new_value: int):
+        """Apply the new max registers per read limit to the Modbus client."""
         self.runtime_data.modbus_client.max_registers_per_read = new_value

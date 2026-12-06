@@ -1,10 +1,9 @@
 """Base class for all SolArk entities."""
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 import logging
-from typing import TYPE_CHECKING, Any, Callable, Generic, Self, TypedDict, Union
-
-from typing_extensions import Unpack
+from typing import TYPE_CHECKING, Any, Generic, Self, TypedDict, Unpack
 
 from homeassistant.const import EntityCategory
 
@@ -27,25 +26,13 @@ class BaseEntryOptional(TypedDict, total=False):
     exclude_from_recorder: bool
     should_poll: bool
 
-    set_sensor_value: Callable[[Any, "SolArkData"], None]
+    set_sensor_value: Callable[[Any, SolArkData], None]
 
 
 class BaseEntry(Generic[TEntityDescription, TSensorValue], EntityDescriptionMixin[TEntityDescription, TSensorValue], ABC):
-    """
-    BaseEntry[TEntityDescription, TSensorValue]
-
-        Type Parameters:
-            TEntityDescription: the entity description type.
-            TSensorValue: the type of the sensor display value.
+    """Base class for all entries.
 
     Abstract base class for all sensors and binarysensors.
-
-        Provides:
-            entity description
-            key
-            name
-            base value
-            sensor value
     """
 
     DEFAULTS: dict[str, Any] = {
@@ -60,7 +47,7 @@ class BaseEntry(Generic[TEntityDescription, TSensorValue], EntityDescriptionMixi
     # The UI can do further processing on the actual displayed value as well as the icon shown.
     _sensor_value: TSensorValue | None = None
 
-    set_sensor_value: Callable[[Self, "SolArkData"], None] | None
+    set_sensor_value: Callable[[Self, SolArkData], None] | None
 
     def __init__(self, key: str, name: str, **kwargs: Unpack[BaseEntryOptional]) -> None:
         """Initialize the map entry."""
@@ -103,11 +90,11 @@ class BaseEntry(Generic[TEntityDescription, TSensorValue], EntityDescriptionMixi
         """Set the processed sensor value."""
         self._sensor_value = value
 
-    def calc_sensor_value(self: Self, runtime_data: "SolArkData") -> None:
+    def calc_sensor_value(self: Self, runtime_data: SolArkData) -> None:
         """Overridable method to calculate and store this entry's sensor value."""
         return
 
-    def process_sensor_value(self: Self, runtime_data: "SolArkData"):
+    def process_sensor_value(self: Self, runtime_data: SolArkData):
         """Process this entry's sensor value using a custom hook or default logic."""
         if self.set_sensor_value is not None:
             self.set_sensor_value(self, runtime_data)
@@ -118,8 +105,8 @@ class BaseEntry(Generic[TEntityDescription, TSensorValue], EntityDescriptionMixi
     # Validation hook
     # -----------------------------
     def _validate(self) -> None:
-        """
-        Base validation for all entries.
+        """Validation for entry.
+
         Subclasses may extend this.
         """
         return
@@ -138,7 +125,8 @@ class BaseEntry(Generic[TEntityDescription, TSensorValue], EntityDescriptionMixi
             return self.sensor_value
         raise TypeError(f"Non-numeric register_value for {self._entity_description.key}: {self.sensor_value}")
 
-    def __add__(self, other: Union[BaseEntry, NumericValue]) -> NumericValue:
+    def __add__(self, other: BaseEntry | NumericValue) -> NumericValue:
+        """Return the numeric sum of this entry and another value."""
         left = self._get_numeric()
 
         if isinstance(other, BaseEntry):
@@ -150,14 +138,17 @@ class BaseEntry(Generic[TEntityDescription, TSensorValue], EntityDescriptionMixi
         return NotImplemented
 
     def __radd__(self, other: NumericValue) -> NumericValue:
+        """Return the sum when this entry is the right-hand operand."""
         if isinstance(other, (int, float)):
             return other + self._get_numeric()
         return NotImplemented
 
     def __int__(self) -> int:
+        """Return this entry's numeric value as an integer."""
         return int(self._get_numeric())
 
     def __float__(self) -> float:
+        """Return this entry's numeric value as a float."""
         return float(self._get_numeric())
 
     def split_bytes_uint16(self) -> tuple[int, int]:
@@ -172,20 +163,7 @@ class BaseEntry(Generic[TEntityDescription, TSensorValue], EntityDescriptionMixi
 
 
 class BaseRegisterEntry(Generic[TEntityDescription, TSensorValue], BaseEntry[TEntityDescription, TSensorValue], ABC):
-    """
-    RegisterEntry[TSensorValue]
-
-        Type Parameters:
-            TSensorValue: the type of the sensor display value.
-
-    Abstract base class for all modbus register-backed sensors.
-
-        Adds:
-            the register address for the start of the range to read
-            the length of the register range to read
-            storage of decoded register read value
-            validation
-    """
+    """Base register-based entry class."""
 
     address: int
     enabled: bool = False
@@ -204,7 +182,6 @@ class BaseRegisterEntry(Generic[TEntityDescription, TSensorValue], BaseEntry[TEn
     @abstractmethod
     def register_length(self) -> int:
         """Return the number of Modbus registers to read."""
-        pass
 
     def _validate(self):
         # RegisterEntry must have non-negative address
