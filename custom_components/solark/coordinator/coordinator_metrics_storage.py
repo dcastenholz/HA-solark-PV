@@ -5,8 +5,6 @@ load and save coordinator metrics on a per-config-entry basis. Data is
 restored at startup and updated as runtime metrics change.
 """
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from homeassistant.helpers.storage import Store

@@ -1,10 +1,8 @@
 """Data update coordinator for SolArk."""
 
-from __future__ import annotations
-
 import asyncio
-import logging
 from datetime import timedelta
+import logging
 from typing import Any
 
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
@@ -23,8 +21,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class SolArkCoordinator(DataUpdateCoordinator[dict]):
-    """Update the register map with the latest values read from the inverter and return a combined
-    dictionary of all data.
+    """Update the register map values read from the inverter and return a data dictionary.
 
     Class is responsible for reading the data from the inverter and returning it as a dictionary.
     The class maintains the last successful reading and timestamp, and if a read fails,
@@ -255,7 +252,8 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
 
     def _try_get_cached_data(self) -> dict[str, SensorValue]:
         """Use last successful data if it's not too old.
-        Logs warnings or errors as needed."""
+        Logs warnings or errors as needed.
+        """
 
         cached_data: CoordinatorData = self._runtime_data.last_data_updated
 

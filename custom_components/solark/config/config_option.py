@@ -1,7 +1,5 @@
 """Shared functionality for Sol-Ark configuration entities."""
 
-from __future__ import annotations
-
 import logging
 from typing import Any
 

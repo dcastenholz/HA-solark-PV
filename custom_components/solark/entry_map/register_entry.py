@@ -1,20 +1,13 @@
 """Register map entries for modbus register-backed sensors."""
 
-from __future__ import annotations
-
-import logging
 from abc import ABC
+from collections.abc import Callable
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Callable, Generic, Optional, Self, TypedDict
+import logging
+from typing import TYPE_CHECKING, Any, Generic, Self, TypedDict, Unpack
 
-from homeassistant.components.sensor import (
-    SensorDeviceClass,
-    SensorStateClass,
-)
-from homeassistant.const import (
-    EntityCategory,
-)
-from typing_extensions import Unpack
+from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
+from homeassistant.const import EntityCategory
 
 from .._entity_description.register_value_types import TSensorValue
 from .._sensor.sensor_class import SensorClass
@@ -56,11 +49,11 @@ class RegisterEntryOptional(TypedDict, total=False):
     device_class: SensorDeviceClass
     sensor_class: SensorClass
 
-    state_class: Optional[SensorStateClass]
+    state_class: SensorStateClass | None
     native_unit: NativeUnit
 
     # TODO - Is this unused???
-    set_sensor_value: Callable[[Any, "SolArkData"], None]
+    set_sensor_value: Callable[[Any, SolArkData], None]
     scale: float
     offset: int
 
@@ -71,8 +64,7 @@ class RegisterEntryOptional(TypedDict, total=False):
 class BaseRegisterSensorEntry(
     Generic[TSensorValue], BaseRegisterEntry[SolArkSensorEntityDescription, TSensorValue], SensorMixin[TSensorValue], ABC
 ):
-    """
-    BaseRegisterSensorEntry[TSensorValue]
+    """BaseRegisterSensorEntry[TSensorValue]
 
         Type Parameters:
             TSensorValue: the type of the sensor display value.
@@ -82,8 +74,7 @@ class BaseRegisterSensorEntry(
 
 
 class RegisterNumericEntry(Generic[TSensorValue], BaseRegisterSensorEntry[TSensorValue], ABC):
-    """
-    RegisterNumericEntry[TRegisterValue, TSensorValue]
+    """RegisterNumericEntry[TRegisterValue, TSensorValue]
 
         Type Parameters:
             TRegisterValue: the type of the decoded value from the register.
@@ -119,11 +110,10 @@ class RegisterNumericEntry(Generic[TSensorValue], BaseRegisterSensorEntry[TSenso
 
 
 class RegisterIntEntry(RegisterNumericEntry[int]):
-    """
-    Class for all modbus integer register backed integer sensors.
+    """Class for all modbus integer register backed integer sensors.
 
-        Adds:
-            logic for setting base value and sensor value
+    Adds:
+        logic for setting base value and sensor value
     """
 
     def __init__(
@@ -134,13 +124,12 @@ class RegisterIntEntry(RegisterNumericEntry[int]):
 
 
 class RegisterFloatEntry(RegisterNumericEntry[float]):
-    """
-    Class for all modbus float register backed float sensors.
+    """Class for all modbus float register backed float sensors.
 
-        Adds:
-            logic for setting base value and sensor value
-            offset value for the register
-            scale value for the register
+    Adds:
+        logic for setting base value and sensor value
+        offset value for the register
+        scale value for the register
     """
 
     offset: int
@@ -194,12 +183,11 @@ class GridRelayEntry(RegisterIntEntry):
 # String
 # ----------------------------
 class StringEntry(BaseRegisterSensorEntry[str]):
-    """
-    Class for all modbus string register backed string sensors.
+    """Class for all modbus string register backed string sensors.
 
-        Adds:
-            logic for setting base value and sensor value
-            the length of the register range to read for string entries
+    Adds:
+        logic for setting base value and sensor value
+        the length of the register range to read for string entries
     """
 
     # TODO - Should we just combine with SerialNumber???  Depends on potential reuse.
@@ -233,7 +221,7 @@ class SerialNumberEntry(StringEntry):
     """String register entry for the inverter serial number."""
 
     # TODO - Make sure this is called!!!
-    def _post_process(self: Self, runtime_data: "SolArkData") -> None:
+    def _post_process(self: Self, runtime_data: SolArkData) -> None:
         """Save the serial number to the device info serial number property"""
 
         # TODO - This must be moved to a location where it will only be run if the register is read
@@ -248,7 +236,8 @@ class SerialNumberEntry(StringEntry):
 # ----------------------------
 class RawValueEntry(RegisterIntEntry):
     """Values read from registers that are NOT normally displayed in UI screens.
-    These are values that change over time and will produce history if enabled."""
+    These are values that change over time and will produce history if enabled.
+    """
 
     DEFAULTS = {
         "icon": "mdi:code-braces",
@@ -263,7 +252,8 @@ class RawValueEntry(RegisterIntEntry):
 # ----------------------------
 class RawInfoEntry(RegisterIntEntry):
     """Values read from registers that are not normally displayed in UI screens.
-    These are mostly static values that do not typically change over time."""
+    These are mostly static values that do not typically change over time.
+    """
 
     DEFAULTS = {
         "icon": "mdi:code-braces",
@@ -280,7 +270,8 @@ class RawInfoEntry(RegisterIntEntry):
 class RawValueSystemTimeEntry(RawInfoEntry):
     """Values read from registers that are not normally displayed in UI screens.
     These are values that are based on the inverter system time but are specifically
-    excluded from history to avoid pointless database entries."""
+    excluded from history to avoid pointless database entries.
+    """
 
     DEFAULTS = {
         # "exclude_from_recorder": True,

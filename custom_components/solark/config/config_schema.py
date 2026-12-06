@@ -3,6 +3,7 @@
 from typing import TYPE_CHECKING, Final
 
 import voluptuous as vol
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_NAME, CONF_SCAN_INTERVAL
 from homeassistant.helpers.selector import (

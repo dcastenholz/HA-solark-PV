@@ -1,7 +1,5 @@
 """Configuration numbers for Sol-Ark."""
 
-from __future__ import annotations
-
 from abc import abstractmethod
 
 from homeassistant.components.number import NumberEntity, NumberMode
@@ -10,11 +8,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .config.config_option import SolArkOptionEntityMixin
 from .config.config_schema import CONF_OPTION_MAX_REGISTERS_PER_READ
-from .const import (
-    DEFAULT_MAX_REGISTERS_PER_READ,
-    MAX_MAX_REGISTERS_PER_READ,
-    MIN_MAX_REGISTERS_PER_READ,
-)
+from .const import DEFAULT_MAX_REGISTERS_PER_READ, MAX_MAX_REGISTERS_PER_READ, MIN_MAX_REGISTERS_PER_READ
 from .data import SolArkData
 
 

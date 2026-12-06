@@ -2,14 +2,9 @@
 
 from typing import Any
 
-from homeassistant.config_entries import (
-    ConfigFlowResult,
-    OptionsFlow,
-)
+from homeassistant.config_entries import ConfigFlowResult, OptionsFlow
 
-from .config.config_schema import (
-    SolArkOptionsFlowSchema,
-)
+from .config.config_schema import SolArkOptionsFlowSchema
 
 
 # ------------------------------------------------------------

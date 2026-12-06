@@ -1,7 +1,7 @@
 """Sensor map entries for SolArk."""
 
-import logging
 from abc import ABC
+import logging
 from typing import TYPE_CHECKING, Any, Callable, Generic, Self
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass

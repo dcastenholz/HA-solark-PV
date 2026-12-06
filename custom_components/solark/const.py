@@ -1,7 +1,5 @@
 """Constants."""
 
-from __future__ import annotations
-
 DOMAIN = "solark"
 DEFAULT_NAME = "SolArk"
 DEFAULT_HOST = "localhost"

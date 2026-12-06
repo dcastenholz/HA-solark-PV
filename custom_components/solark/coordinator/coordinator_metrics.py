@@ -1,8 +1,8 @@
 """Coordinator metrics for SolArk."""
 
-import logging
 from datetime import datetime, timedelta
 from enum import StrEnum
+import logging
 from typing import Any, Callable, TypeVar
 
 _LOGGER = logging.getLogger(__name__)

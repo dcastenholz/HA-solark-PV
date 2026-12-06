@@ -1,9 +1,9 @@
 """Modbus configuration helpers for SolArk."""
 
+from dataclasses import dataclass
 import ipaddress
 import re
 import socket
-from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import voluptuous as vol

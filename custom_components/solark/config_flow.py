@@ -1,16 +1,8 @@
 """Config flow."""
 
-from __future__ import annotations
-
 from typing import Any
 
-from homeassistant.config_entries import (
-    CONN_CLASS_LOCAL_POLL,
-    ConfigEntry,
-    ConfigFlow,
-    ConfigFlowResult,
-    OptionsFlow,
-)
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_DEVICE_ID, CONF_NAME, CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant, callback
 
@@ -24,20 +16,8 @@ from .config.config_schema import (
     CONF_TCP_PORT,
     SolArkConfigSchema,
 )
-from .const import (
-    DEFAULT_HOST,
-    DEFAULT_MAX_STALE_DATA_AGE_SECONDS,
-    DEFAULT_NAME,
-    DEFAULT_PORT_RTU,
-    DEFAULT_SCAN_INTERVAL,
-    DOMAIN,
-)
-from .modbus.modbus_config import (
-    is_valid_device_id,
-    is_valid_rtu_port,
-    is_valid_tcp_host,
-    is_valid_tcp_port,
-)
+from .const import DEFAULT_HOST, DEFAULT_MAX_STALE_DATA_AGE_SECONDS, DEFAULT_NAME, DEFAULT_PORT_RTU, DEFAULT_SCAN_INTERVAL, DOMAIN
+from .modbus.modbus_config import is_valid_device_id, is_valid_rtu_port, is_valid_tcp_host, is_valid_tcp_port
 from .options_flow import SolArkOptionsFlow
 
 
@@ -49,7 +29,6 @@ class SolArkConfigFlow(ConfigFlow, domain=DOMAIN):
 
     # This is the version number for the config_entry as stored in the config_entries storage
     VERSION: int = 1
-    CONNECTION_CLASS = CONN_CLASS_LOCAL_POLL
 
     is_reconfiguration: bool = False
 
@@ -64,7 +43,8 @@ class SolArkConfigFlow(ConfigFlow, domain=DOMAIN):
         """Return whether this flow will create a conflict with another one.
 
         Implements base class method to prevent multiple config flows for the same SolArk device.
-        This is needed to properly support reconfiguration of existing entries."""
+        This is needed to properly support reconfiguration of existing entries.
+        """
         return (
             isinstance(other_flow, SolArkConfigFlow)
             and self.context.get("name") is not None

@@ -1,7 +1,7 @@
 """Since pymodbus BinaryPayloadDecoder is deprecated, create our own to replace it."""
 
-import logging
 from array import array
+import logging
 from struct import pack, unpack
 
 from pymodbus.exceptions import ParameterException

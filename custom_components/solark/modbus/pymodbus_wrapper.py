@@ -20,12 +20,11 @@ Home Assistant Version  Pymodbus Version   Python Version
 """
 
 # TODO - Keep this in sync with the manifest and README regarding supported PyModbus versions.
-from __future__ import annotations
 
 import logging
 
-import pymodbus
 from packaging import version
+import pymodbus
 
 # ---- Client imports ----
 from pymodbus.client import ModbusSerialClient, ModbusTcpClient
@@ -92,7 +91,7 @@ class ModbusResponse:
     def error(self) -> str | None:
         """Return the error string if the response indicates an error."""
         if hasattr(self._response, "error_message"):
-            return getattr(self._response, "error_message")
+            return self._response.error_message
         if self.is_error:
             return str(self._response)
         return None

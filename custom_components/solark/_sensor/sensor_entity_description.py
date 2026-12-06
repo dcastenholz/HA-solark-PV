@@ -1,8 +1,8 @@
 """Sensor entity descriptions for SolArk."""
 
-import math
 from dataclasses import dataclass
 from enum import Enum
+import math
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.sensor import SensorEntityDescription

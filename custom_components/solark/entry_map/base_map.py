@@ -1,7 +1,7 @@
 """Base map container for SolArk map entries."""
 
-import logging
 from abc import ABC
+import logging
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, Iterator, Type, TypeVar, cast
 
 from homeassistant.const import EntityCategory

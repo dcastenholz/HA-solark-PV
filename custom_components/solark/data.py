@@ -1,10 +1,8 @@
 """Runtime data container for SolArk."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING, List, Optional, TypeVar
+from typing import TYPE_CHECKING, TypeVar
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_NAME
@@ -51,14 +49,14 @@ class SolArkData:
     calculated_sensor_map: SolArkSensorMap
     metrics_map: SolArkMetricsMap
 
-    entry_maps: List[BaseMap]
+    entry_maps: list[BaseMap]
 
     entity_registry_helper: EntityRegistryHelper
 
     previous_data_updated: CoordinatorData
     last_data_updated: CoordinatorData
 
-    _coordinator: Optional["SolArkCoordinator"] = None
+    _coordinator: SolArkCoordinator | None = None
     sensor_add_entities: AddConfigEntryEntitiesCallback | None = None
 
     serial_number: str = ""
@@ -120,14 +118,14 @@ class SolArkData:
         return self.config_entry.data[CONF_NAME]
 
     @property
-    def coordinator(self) -> "SolArkCoordinator":
+    def coordinator(self) -> SolArkCoordinator:
         """Return the initialized data update coordinator."""
         if self._coordinator is None:
             raise RuntimeError("Coordinator not initialized")
         return self._coordinator
 
     @coordinator.setter
-    def coordinator(self, value: "SolArkCoordinator") -> None:
+    def coordinator(self, value: SolArkCoordinator) -> None:
         """Set the data update coordinator."""
         self._coordinator = value
 

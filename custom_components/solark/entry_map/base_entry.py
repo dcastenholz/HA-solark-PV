@@ -1,11 +1,12 @@
 """Base class for all SolArk entities."""
 
-import logging
 from abc import ABC, abstractmethod
+import logging
 from typing import TYPE_CHECKING, Any, Callable, Generic, Self, TypedDict, Union
 
-from homeassistant.const import EntityCategory
 from typing_extensions import Unpack
+
+from homeassistant.const import EntityCategory
 
 from .._entity_description.entity_description_mixin import EntityDescriptionMixin
 from .._entity_description.register_value_types import NumericValue, TEntityDescription, TSensorValue
