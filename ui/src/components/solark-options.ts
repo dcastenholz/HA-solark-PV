@@ -1,37 +1,35 @@
-
 import { LitElement, css, html } from "lit";
 import { property, state } from "lit/decorators.js";
 
 import type { HomeAssistant } from "custom-card-helpers";
-
-interface SolArkOptionsData {
-  read_time_of_use_registers: boolean;
-  enable_register_writes: boolean;
-  enable_extended_data_metrics: boolean;
-  max_registers_per_read: number;
-}
-
-type SolArkOptionKey = keyof SolArkOptionsData;
-type SolArkOptionEntityIds = Record<SolArkOptionKey, string | null>;
+import type {
+  OptionDefinition,
+  OptionsData,
+  OptionsResponse,
+  OptionValue,
+} from "../option-types.js";
 
 export class SolArkOptions extends LitElement {
   @property({ attribute: false })
   public hass!: HomeAssistant;
 
   @property({ attribute: false })
-  public options!: SolArkOptionsData;
+  public options!: OptionsData;
+
+  @property({ attribute: false })
+  public definitions!: OptionDefinition[];
 
   @property()
   public configEntryId!: string;
 
   @property({ attribute: false })
-  public entityIds!: SolArkOptionEntityIds;
+  public entityIds!: Record<string, string | null>;
 
   @state()
   private _saving = false;
 
   @state()
-  private _draft?: SolArkOptionsData;
+  private _draft?: OptionsData;
 
   @state()
   private _error?: string;
@@ -42,60 +40,66 @@ export class SolArkOptions extends LitElement {
     }
   }
 
-  private _setBoolean(key: SolArkOptionKey, event: Event) {
+  private _setBoolean(key: string, event: Event) {
     const target = event.currentTarget as HTMLInputElement;
     this._setOption(key, target.checked);
   }
 
-  private _setNumber(event: Event) {
+  private _setNumber(key: string, event: Event) {
     const target = event.currentTarget as HTMLInputElement;
     const value = Number(target.value);
-    if (Number.isFinite(value)) {
-      this._setOption("max_registers_per_read", value);
-    }
+    if (Number.isFinite(value)) this._setOption(key, value);
   }
 
-  private _setOption(key: SolArkOptionKey, value: boolean | number) {
+  private _setOption(key: string, value: OptionValue) {
     this._draft = { ...(this._draft ?? this.options), [key]: value };
     this._error = undefined;
   }
 
   private _hasChanges(): boolean {
     if (!this._draft || !this.options) return false;
-    return (Object.keys(this.options) as SolArkOptionKey[]).some(
-      (key) => this._draft?.[key] !== this.options[key],
+    return this.definitions.some(
+      ({ key }) => this._draft?.[key] !== this.options[key],
     );
   }
 
   private async _save() {
     const original = this.options;
     const draft = this._draft ?? original;
-    const changedKeys = (Object.keys(original) as SolArkOptionKey[]).filter(
-      (key) => draft[key] !== original[key],
+    const changedDefinitions = this.definitions.filter(
+      ({ key }) => draft[key] !== original[key],
     );
+    if (!changedDefinitions.length) return;
 
-    if (!changedKeys.length) return;
-
-    const missingEntity = changedKeys.find((key) => !this.entityIds?.[key]);
+    const missingEntity = changedDefinitions.find(
+      ({ key }) => !this.entityIds?.[key],
+    );
     if (missingEntity) {
-      this._error = `The entity for ${missingEntity} is not available.`;
+      this._error = `The entity for ${missingEntity.key} is not available.`;
       return;
     }
 
-    const maxRegisters = draft.max_registers_per_read;
-    if (!Number.isInteger(maxRegisters) || maxRegisters < 1 || maxRegisters > 125) {
-      this._error = "Maximum registers per read must be between 1 and 125.";
-      return;
+    for (const definition of changedDefinitions) {
+      const value = draft[definition.key];
+      if (
+        definition.type === "number" &&
+        (typeof value !== "number" ||
+          !Number.isInteger(value) ||
+          (definition.min !== undefined && value < definition.min) ||
+          (definition.max !== undefined && value > definition.max))
+      ) {
+        this._error = `${definition.label} must be between ${definition.min} and ${definition.max}.`;
+        return;
+      }
     }
 
     this._saving = true;
     this._error = undefined;
-
     try {
-      for (const key of changedKeys) {
-        const entityId = this.entityIds[key]!;
-        const value = draft[key];
-        if (key === "max_registers_per_read") {
+      for (const definition of changedDefinitions) {
+        const entityId = this.entityIds[definition.key]!;
+        const value = draft[definition.key];
+        if (definition.type === "number") {
           await this.hass.callService("number", "set_value", {
             entity_id: entityId,
             value,
@@ -108,12 +112,10 @@ export class SolArkOptions extends LitElement {
           );
         }
       }
-
       await this._refreshOptions();
     } catch (err) {
       this._error = String(err);
-      // Some earlier services may already have succeeded. Reflect the values
-      // that are actually saved by the backend before allowing another edit.
+      // Earlier service calls may have succeeded, so reload actual backend values.
       await this._refreshOptions();
     } finally {
       this._saving = false;
@@ -133,22 +135,23 @@ export class SolArkOptions extends LitElement {
   }
 
   private async _refreshOptions() {
-    const options = await this.hass.callWS<SolArkOptionsData>({
+    const response = await this.hass.callWS<OptionsResponse>({
       type: "solark/get_options",
       entry_id: this.configEntryId,
     });
-    this.options = options;
-    this._draft = { ...options };
+    this.options = response.options;
+    this.definitions = response.definitions;
+    this._draft = { ...response.options };
     this.dispatchEvent(
-      new CustomEvent<SolArkOptionsData>("options-updated", {
-        detail: options,
+      new CustomEvent<OptionsData>("options-updated", {
+        detail: response.options,
         bubbles: true,
         composed: true,
       }),
     );
   }
 
-  private _optionValue(key: SolArkOptionKey): boolean | number | undefined {
+  private _optionValue(key: string): OptionValue | undefined {
     return this._draft?.[key] ?? this.options?.[key];
   }
 
@@ -156,77 +159,36 @@ export class SolArkOptions extends LitElement {
     return html`
       <ha-card header="SolArk Configuration">
         <div class="content">
-          <div class="option">
-            <div class="description">
-              <div class="name">Read time-of-use registers</div>
-              <div class="secondary">
-                Enable collection of TOU register data.
+          ${this.definitions.map(
+            (definition) => html`
+              <div class="option">
+                <div class="description">
+                  <div class="name">${definition.label}</div>
+                  <div class="secondary">${definition.description}</div>
+                </div>
+                ${definition.type === "boolean"
+                  ? html`<ha-switch
+                      .checked=${this._optionValue(definition.key) ?? false}
+                      .disabled=${this._saving}
+                      @change=${(ev: Event) =>
+                        this._setBoolean(definition.key, ev)}
+                    ></ha-switch>`
+                  : html`<ha-input
+                      type="number"
+                      min=${definition.min}
+                      max=${definition.max}
+                      .value=${String(
+                        this._optionValue(definition.key) ?? definition.default,
+                      )}
+                      .disabled=${this._saving}
+                      @change=${(ev: Event) =>
+                        this._setNumber(definition.key, ev)}
+                    ></ha-input>`}
               </div>
-            </div>
+            `,
+          )}
 
-            <ha-switch
-              .checked=${this._optionValue("read_time_of_use_registers") ?? false}
-              .disabled=${this._saving}
-              @change=${(ev: Event) =>
-                this._setBoolean("read_time_of_use_registers", ev)}
-            ></ha-switch>
-          </div>
-
-          <div class="option">
-            <div class="description">
-              <div class="name">Enable register writes</div>
-              <div class="secondary">
-                Allow writing supported inverter registers.
-              </div>
-            </div>
-
-            <ha-switch
-              .checked=${this._optionValue("enable_register_writes") ?? false}
-              .disabled=${this._saving}
-              @change=${(ev: Event) =>
-                this._setBoolean("enable_register_writes", ev)}
-            ></ha-switch>
-          </div>
-
-          <div class="option">
-            <div class="description">
-              <div class="name">Extended data metrics</div>
-              <div class="secondary">
-                Collect additional inverter metrics.
-              </div>
-            </div>
-
-            <ha-switch
-              .checked=${this._optionValue("enable_extended_data_metrics") ?? false}
-              .disabled=${this._saving}
-              @change=${(ev: Event) =>
-                this._setBoolean("enable_extended_data_metrics", ev)}
-            ></ha-switch>
-          </div>
-
-          <div class="option">
-            <div class="description">
-              <div class="name">Maximum registers per read</div>
-              <div class="secondary">
-                Maximum number of contiguous Modbus registers.
-              </div>
-            </div>
-
-            <ha-input
-              type="number"
-              min="1"
-              max="125"
-              .value=${String(
-                this._optionValue("max_registers_per_read") ?? 100
-              )}
-              .disabled=${this._saving}
-              @change=${this._setNumber}
-            ></ha-input>
-          </div>
-
-          ${this._error
-            ? html`<div class="error">${this._error}</div>`
-            : ""}
+          ${this._error ? html`<div class="error">${this._error}</div>` : ""}
 
           <div class="actions">
             <ha-button

@@ -1,18 +1,19 @@
 """WebSocket commands for the Sol-Ark user interface."""
 
-import voluptuous as vol
+import probatio
 
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
+from ..config.config_schema import OPTION_DEFINITIONS
 from ..const import DOMAIN
 
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "solark/get_options",
-        vol.Required("entry_id"): str,
+        probatio.Required("type"): "solark/get_options",
+        probatio.Required("entry_id"): str,
     }
 )
 @websocket_api.async_response
@@ -25,7 +26,14 @@ async def websocket_get_options(hass, connection, msg) -> None:
     if entry is None or entry.domain != DOMAIN:
         raise HomeAssistantError("Sol-Ark config entry was not found.")
 
-    connection.send_result(msg["id"], dict(entry.options))
+    options = {definition["key"]: entry.options.get(definition["key"], definition["default"]) for definition in OPTION_DEFINITIONS}
+    connection.send_result(
+        msg["id"],
+        {
+            "options": options,
+            "definitions": [dict(definition) for definition in OPTION_DEFINITIONS],
+        },
+    )
 
 
 def register_commands(hass: HomeAssistant) -> None:
