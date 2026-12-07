@@ -106,6 +106,54 @@ class RegisterIntEntry(RegisterNumericEntry[int]):
         super().__init__(address, key, name, data_type, **kwargs)
 
 
+class RegisterBitFieldEntry(RegisterIntEntry):
+    """Register-backed integer that exposes its bits individually.
+
+    NOTE: Use RegisterIntEntry unless there is the potential to write to the register.
+
+    Bit zero is the least significant bit. The bit width is determined by the
+    configured data type, so this supports 16-, 32-, and 64-bit values.
+    """
+
+    DEFAULTS = {
+        "state_class": None,
+    }
+
+    def __init__(
+        self, address: int, key: str, name: str, data_type: DataType = DataType.UINT16, **kwargs: Unpack[RegisterEntryOptional]
+    ) -> None:
+        """Initialize an unsigned bitfield register entry."""
+        super().__init__(address, key, name, data_type, **kwargs)
+
+    @property
+    def bit_width(self) -> int:
+        """Return the number of bits in the configured register value."""
+        return self.register_length * 16
+
+    def get_bit(self, bit_index: int) -> bool | None:
+        """Return whether the requested zero-based bit is set."""
+        if not 0 <= bit_index < self.bit_width:
+            raise IndexError(f"Bit index {bit_index} outside valid range 0..{self.bit_width - 1}")
+
+        value = self.sensor_value
+        if value is None:
+            return None
+
+        # Mask signed values to the register width before extracting a bit.
+        unsigned_value = value & ((1 << self.bit_width) - 1)
+        return bool((unsigned_value >> bit_index) & 1)
+
+    @property
+    def bits(self) -> tuple[bool, ...] | None:
+        """Return all bits in least-significant-first order, or None if unread."""
+        value = self.sensor_value
+        if value is None:
+            return None
+
+        unsigned_value = value & ((1 << self.bit_width) - 1)
+        return tuple(bool((unsigned_value >> bit_index) & 1) for bit_index in range(self.bit_width))
+
+
 class RegisterFloatEntry(RegisterNumericEntry[float]):
     """Class for all modbus float register backed float sensors.
 
@@ -219,6 +267,7 @@ class SerialNumberEntry(StringEntry):
 # ----------------------------
 class RawValueEntry(RegisterIntEntry):
     """Values read from registers that are NOT normally displayed in UI screens.
+
     These are values that change over time and will produce history if enabled.
     """
 
@@ -231,10 +280,11 @@ class RawValueEntry(RegisterIntEntry):
 
 
 # ----------------------------
-# Raw Value
+# Raw Info
 # ----------------------------
 class RawInfoEntry(RegisterIntEntry):
-    """Values read from registers that are not normally displayed in UI screens.
+    """Values read from registers that are NOT normally displayed in UI screens.
+
     These are mostly static values that do not typically change over time.
     """
 
@@ -251,13 +301,30 @@ class RawInfoEntry(RegisterIntEntry):
 # ----------------------------
 # TODO - Get rid of this class???
 class RawValueSystemTimeEntry(RawInfoEntry):
-    """Values read from registers that are not normally displayed in UI screens.
+    """Values read from registers that are NOT normally displayed in UI screens.
+
     These are values that are based on the inverter system time but are specifically
     excluded from history to avoid pointless database entries.
     """
 
     DEFAULTS = {
         # "exclude_from_recorder": True,
+    }
+
+
+# ----------------------------
+# Raw Value
+# ----------------------------
+class RawBitFieldEntry(RegisterBitFieldEntry):
+    """Values read from registers that are NOT normally displayed in UI screens.
+
+    These are values that change over time and will produce history if enabled.
+    """
+
+    DEFAULTS = {
+        "icon": "mdi:code-braces",
+        "entity_category": EntityCategory.DIAGNOSTIC,
+        "name_prefix": "Raw Bitfield: ",
     }
 
 
@@ -346,6 +413,16 @@ class BatteryCurrentEntry(RegisterIntEntry):
     }
 
 
+class BatteryCapacityEntry(RegisterIntEntry):
+    """Register entry for amp-hour capacity values."""
+
+    DEFAULTS = {
+        "icon": "mdi:battery",
+        "native_unit": NativeUnit.AH,
+        "state_class": None,
+    }
+
+
 # ----------------------------
 # Power
 # ----------------------------
@@ -354,8 +431,8 @@ class PowerEntry(RegisterIntEntry):
 
     DEFAULTS = {
         "device_class": SensorDeviceClass.POWER,
-        "state_class": SensorStateClass.MEASUREMENT,
         "native_unit": NativeUnit.WATT,
+        "state_class": SensorStateClass.MEASUREMENT,
     }
 
 
@@ -412,6 +489,14 @@ class SOCEntry(RegisterIntEntry):
     }
 
 
+class TimeOfUse_EnabledEntry(RegisterBitFieldEntry):
+    """Register entry for time-of-use enabled values."""
+
+    DEFAULTS = {
+        "entity_category": EntityCategory.DIAGNOSTIC,
+    }
+
+
 # ----------------------------
 # Time of Use Time
 # ----------------------------
@@ -427,7 +512,7 @@ class TimeOfUse_TimeEntry(RegisterIntEntry):
 # ----------------------------
 # Time Of Use Charge/Sell
 # ----------------------------
-class TimeOfUse_ChargeSellEntry(RegisterIntEntry):
+class TimeOfUse_ChargeSellEntry(RegisterBitFieldEntry):
     """Register entry for time of use charge/sell enabled."""
 
     DynamicValueAndIcon = {
@@ -440,3 +525,9 @@ class TimeOfUse_ChargeSellEntry(RegisterIntEntry):
     DEFAULTS = {
         "state_class": None,
     }
+
+    @property
+    def data_value(self) -> int:
+        bit0 = self.get_bit(0)
+        bit1 = self.get_bit(1)
+        return None if bit0 is None or bit1 is None else int(bit0) | (int(bit1) << 1)

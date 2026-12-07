@@ -215,8 +215,7 @@ class TimeOfUse_EnabledEntry(BaseSensorEntry[bool]):
 
     def calc_sensor_value(self, runtime_data: SolArkData) -> None:
         """Calculate the enabled state from the selected register bit."""
-        raw_value = runtime_data.register_map.TIMEOFUSE_ENABLED_RAW.sensor_value
-        self._sensor_value = bool(int(raw_value) & (1 << self.enabled_index))
+        self._sensor_value = runtime_data.register_map.TIMEOFUSE_ENABLED_RAW.get_bit(self.enabled_index)
 
     DEFAULTS = {
         "state_class": None,

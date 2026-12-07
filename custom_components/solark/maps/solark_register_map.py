@@ -4,9 +4,9 @@ from typing import TypeVar
 
 from homeassistant.const import EntityCategory
 
-from .._sensor.sensor_entity_description import NativeUnit
 from ..entry_map.base_entry import BaseRegisterEntry
 from ..entry_map.register_entry import (
+    BatteryCapacityEntry,
     BatteryCurrentEntry,
     BatteryVoltageEntry,
     CurrentEntry,
@@ -18,10 +18,10 @@ from ..entry_map.register_entry import (
     GridVoltageEntry,
     PowerEntry,
     PVVoltageEntry,
+    RawBitFieldEntry,
     RawInfoEntry,
     RawValueEntry,
     RawValueSystemTimeEntry,
-    RegisterIntEntry,
     SerialNumberEntry,
     SOCEntry,
     TemperatureEntry,
@@ -48,8 +48,8 @@ class SolArkRegisterMap(RegisterMap):
     SYSTEM_TIME_DH_RAW = RawValueSystemTimeEntry(address=23, key="system_time_DH_raw", name="System Time Day Hour")
     SYSTEM_TIME_MS_RAW = RawValueSystemTimeEntry(address=24, key="system_time_ms_raw", name="System Time Minute Second")
 
-    DAILYINV_E = EnergyEntry(address=60, key="dailyinv_e", name="Daily Inverter Energy", data_type=DataType.INT16)
-    #    DAILYREA_E = EnergyEntry(address=61, key="dailyrea_e", name="Daily Reactive Energy", data_type=DataType.INT16)
+    DAILYINV_E = EnergyEntry(address=60, key="dailyinv_e", name="Daily Inverter Energy")
+    #    DAILYREA_E = EnergyEntry(address=61, key="dailyrea_e", name="Daily Reactive Energy")
     # TODO - The keys for some registers are very misleading. Review and rename, handling history.
     TOTALGRID_E = EnergyEntry(address=63, key="totalgrid_e", name="Total Inverter Energy", data_type=DataType.INT32)
     DAILYBATT_C_E = EnergyTotalIncreasingEntry(address=70, key="daybattc_e", name="Daily Battery Charge Energy", data_type=DataType.UINT16)
@@ -69,7 +69,7 @@ class SolArkRegisterMap(RegisterMap):
     # TODO - The keys for some registers are very misleading. Review and rename, handling history.
     TOTALINV_E = EnergyEntry(address=96, key="totalinv_e", name="Total PV Energy", data_type=DataType.INT32)
     FAULT_INFO_RAW = RawInfoEntry(address=103, key="fault_info_raw", name="Inverter Fault Information", data_type=DataType.UINT64, icon="mdi:message-alert-outline")
-    CORR_BATT_CAP = RegisterIntEntry(address=107, key="corr_batt_cap", name="Corrected Battery Capacity", data_type=DataType.UINT16, icon="mdi:battery", native_unit=NativeUnit.AH, state_class=None)
+    CORR_BATT_CAP = BatteryCapacityEntry(address=107, key="corr_batt_cap", name="Corrected Battery Capacity", data_type=DataType.UINT16)
     DAILYPV_E = EnergyTotalIncreasingEntry(address=108, key="dailypv_e", name="Daily PV Energy", data_type=DataType.UINT16)
 
     PV1_V = PVVoltageEntry(address=109, key="pv1_v", name="PV1 Voltage")
@@ -122,8 +122,8 @@ class SolArkRegisterMap(RegisterMap):
     PV2_P = PowerEntry(address=187, key="pv2_p", name="PV2 Input Power", icon="mdi:solar-power", data_type=DataType.UINT16)
     PV3_P = PowerEntry(address=188, key="pv3_p", name="PV3 Input Power", icon="mdi:solar-power", data_type=DataType.UINT16)
 
-    BATT_P = PowerEntry(address=190, key="batt_p", name="Battery Power", icon="mdi:solar-power", data_type=DataType.INT16)
-    BATT_C = CurrentEntry(address=191, key="batt_c", name="Battery Current", icon="mdi:current-dc", data_type=DataType.INT16)
+    BATT_P = PowerEntry(address=190, key="batt_p", name="Battery Power", icon="mdi:solar-power")
+    BATT_C = CurrentEntry(address=191, key="batt_c", name="Battery Current", icon="mdi:current-dc")
 
     LOAD_FREQ = FrequencyEntry(address=192, key="loadfreq", name="Load Frequency")
     INVERTER_FREQ = FrequencyEntry(address=193, key="inverterfreq", name="Inverter Output Frequency")
@@ -140,7 +140,7 @@ class SolArkRegisterMap(RegisterMap):
     # ----------------------------
     # Time of use
     # ----------------------------
-    TIMEOFUSE_ENABLED_RAW = RawValueEntry(address=248, key="timeofuse_enabled_raw", name="Time of Use Enabled Raw Value", data_type=DataType.UINT16)
+    TIMEOFUSE_ENABLED_RAW = RawBitFieldEntry(address=248, key="timeofuse_enabled_raw", name="Time of Use Enabled Raw Value")
 
     TIMEOFUSE_1_TIME = TimeOfUse_TimeEntry(address=250, key="timeofuse_1_time", name="Time of Use 1 Time")
     TIMEOFUSE_2_TIME = TimeOfUse_TimeEntry(address=251, key="timeofuse_2_time", name="Time of Use 2 Time")
@@ -186,7 +186,7 @@ class SolArkRegisterMap(RegisterMap):
     BMS_DISCHARGE_CURRENT_LIMIT = BatteryCurrentEntry(address=315, key="bms_discharge_current_limit", name="BMS Discharge Current Limit")
     BMS_SOC = SOCEntry(address=316, key="bms_soc", name="BMS SOC")
     BMS_VOLTAGE = BatteryVoltageEntry(address=317, key="bms_voltage", name="BMS Voltage")
-    BMS_CURRENT = BatteryCurrentEntry(address=318, key="bms_current", data_type=DataType.INT16, name="BMS Current")
+    BMS_CURRENT = BatteryCurrentEntry(address=318, key="bms_current", name="BMS Current")
     BMS_TEMP = TemperatureEntry(address=319, key="bms_temp", name="BMS Temperature")
     # TODO - Add 320-325
 
