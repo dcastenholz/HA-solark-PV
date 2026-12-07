@@ -1,11 +1,11 @@
 """Sensor map for sensors that are not DIRECTLY backed by scaled and offset register reads."""
 
 import calendar
-import datetime
+import datetime as dt
 import random
 from typing import TYPE_CHECKING
 
-from homeassistant.util import dt
+from homeassistant.util import dt as dt_util
 
 from .._sensor.sensor_class import SensorClass
 from ..entry_map.binary_sensor_entry import BinaryProblemEntry
@@ -108,7 +108,7 @@ def system_date_time_data_updated(entry: SensorEntry_NoSet, runtime_data: SolArk
     year_month: tuple[int, int] = register_map.SYSTEM_TIME_YM_RAW.split_bytes_uint16()
     day_hour: tuple[int, int] = register_map.SYSTEM_TIME_DH_RAW.split_bytes_uint16()
     minute_second: tuple[int, int] = register_map.SYSTEM_TIME_MS_RAW.split_bytes_uint16()
-    local_dt = dt.as_local(datetime.datetime(2000 + year_month[0], year_month[1], day_hour[0], day_hour[1], minute_second[0], minute_second[1]))
+    local_dt = dt_util.as_local(dt.datetime(2000 + year_month[0], year_month[1], day_hour[0], day_hour[1], minute_second[0], minute_second[1]))
     entry.sensor_value = local_dt  # ready for SensorDeviceClass.TIMESTAMP
 
 
