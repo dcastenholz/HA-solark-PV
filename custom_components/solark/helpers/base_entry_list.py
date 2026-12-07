@@ -97,7 +97,7 @@ class BaseEntryList:
             # RegisterRange(SolArkRegisterMap.GRIDL1N_V, SolArkRegisterMap.GEN_FREQ),  # R150 - R196
             # RegisterRange(SolArkRegisterMap.BATT_MEASURE_MODE_RAW),  # R213
             # RegisterRange(SolArkRegisterMap.BATT_CHARGE_CURRENT_LIMIT),  # R230
-            RegisterRange(SolArkRegisterMap.GRIDL1N_V, SolArkRegisterMap.TIMEOFUSE_ENABLED_RAW),  # R150 - R248
+            RegisterRange(SolArkRegisterMap.GRIDL1N_V, SolArkRegisterMap.BATT_CHARGE_CURRENT_LIMIT),  # R150 - R230
             RegisterRange(SolArkRegisterMap.TIMEOFUSE_ENABLED_RAW),  # R248
             # TIME_OF_USE_REGISTER_RANGE,  # R250 - R279
             RegisterRange(SolArkRegisterMap.BMS_CHARGING_VOLTAGE, SolArkRegisterMap.BMS_TEMP),  # R312 - R319

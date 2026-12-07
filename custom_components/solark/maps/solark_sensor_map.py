@@ -79,33 +79,30 @@ def plural(value: int, word: str) -> str:
 # Post processed sensor method definitions
 # ----------------------------------
 @staticmethod
-def firmware_data_updated(entry: "SensorEntry_NoSet", runtime_data: "SolArkData") -> None:
+def firmware_data_updated(entry: SensorEntry_NoSet, runtime_data: SolArkData) -> None:
     """Update the firmware sensor value from firmware registers."""
     firmware: str = f"M {get_firmware(int(runtime_data.register_map.INFO_FIRMWARE_M))} / "
     firmware += f"S {get_firmware(int(runtime_data.register_map.INFO_FIRMWARE_S))} / "
     firmware += f"C {get_firmware(int(runtime_data.register_map.INFO_FIRMWARE_C))}"
     entry.sensor_value = firmware
-    return
 
 
 @staticmethod
-def info_mppt_count_data_updated(entry: "SensorEntry_NoSet", runtime_data: "SolArkData") -> None:
+def info_mppt_count_data_updated(entry: SensorEntry_NoSet, runtime_data: SolArkData) -> None:
     """Update the MPPT count sensor value."""
     info: tuple[int, int] = get_mppt_phase_info(int(runtime_data.register_map.INFO_MPPT_PHASE_COUNTS_RAW))
     entry.sensor_value = f"{plural(info[0], 'MPPT')}"
-    return
 
 
 @staticmethod
-def info_phase_count_data_updated(entry: "SensorEntry_NoSet", runtime_data: "SolArkData") -> None:
+def info_phase_count_data_updated(entry: SensorEntry_NoSet, runtime_data: SolArkData) -> None:
     """Update the phase count sensor value."""
     info: tuple[int, int] = get_mppt_phase_info(int(runtime_data.register_map.INFO_MPPT_PHASE_COUNTS_RAW))
     entry.sensor_value = f"{plural(info[1], 'phase')}"
-    return
 
 
 @staticmethod
-def system_date_time_data_updated(entry: "SensorEntry_NoSet", runtime_data: "SolArkData") -> None:
+def system_date_time_data_updated(entry: SensorEntry_NoSet, runtime_data: SolArkData) -> None:
     """Update the system date time sensor value from raw time registers."""
     register_map: SolArkRegisterMap = runtime_data.register_map
     year_month: tuple[int, int] = register_map.SYSTEM_TIME_YM_RAW.split_bytes_uint16()
@@ -113,26 +110,23 @@ def system_date_time_data_updated(entry: "SensorEntry_NoSet", runtime_data: "Sol
     minute_second: tuple[int, int] = register_map.SYSTEM_TIME_MS_RAW.split_bytes_uint16()
     local_dt = dt.as_local(datetime.datetime(2000 + year_month[0], year_month[1], day_hour[0], day_hour[1], minute_second[0], minute_second[1]))
     entry.sensor_value = local_dt  # ready for SensorDeviceClass.TIMESTAMP
-    return
 
 
 @staticmethod
-def faultmsg_data_updated(entry: "SensorEntry_NoSet", runtime_data: "SolArkData") -> None:
+def faultmsg_data_updated(entry: SensorEntry_NoSet, runtime_data: SolArkData) -> None:
     """Update the fault message sensor value."""
     fault_message_list = translate_fault_code_to_messages(int(runtime_data.register_map.FAULT_INFO_RAW))
     entry.sensor_value = ", ".join(fault_message_list)
-    return
 
 
 @staticmethod
-def pv_p_data_updated(entry: "SensorEntry_NoSet", runtime_data: "SolArkData") -> None:
+def pv_p_data_updated(entry: SensorEntry_NoSet, runtime_data: SolArkData) -> None:
     """Update the total PV power sensor value."""
     entry.sensor_value = runtime_data.register_map.PV1_P + runtime_data.register_map.PV2_P + runtime_data.register_map.PV3_P
-    return
 
 
 @staticmethod
-def totalgridbuy_e_data_updated(entry: "SensorEntry_NoSet", runtime_data: "SolArkData") -> None:
+def totalgridbuy_e_data_updated(entry: SensorEntry_NoSet, runtime_data: SolArkData) -> None:
     """Update total grid buy energy from discontiguous raw registers."""
     high: int = int(runtime_data.register_map.TOTALGRIDBUY_E_HIGH_RAW)
     low: int = int(runtime_data.register_map.TOTALGRIDBUY_E_LOW_RAW)
@@ -141,19 +135,17 @@ def totalgridbuy_e_data_updated(entry: "SensorEntry_NoSet", runtime_data: "SolAr
     scale = 0.1
     value_float: float = value_int * scale
     entry.sensor_value = value_float
-    return
 
 
 @staticmethod
-def has_fault_data_updated(entry: "SensorEntry_NoSet[bool]", runtime_data: "SolArkData") -> None:
+def has_fault_data_updated(entry: SensorEntry_NoSet[bool], runtime_data: SolArkData) -> None:
     """Update the fault-state test sensor value."""
     # TODO - This is a placeholder for testing. Replace with actual logic to determine if the inverter has a fault.
     entry.sensor_value = random.choice([True, False])
-    return
 
 
 @staticmethod
-def time_of_use_enabled_data_updated(entry: "SensorEntry_NoSet[bool]", runtime_data: "SolArkData") -> None:
+def time_of_use_enabled_data_updated(entry: SensorEntry_NoSet[bool], runtime_data: SolArkData) -> None:
     """Update the time of use enabled sensor value."""
     if entry.register_value is None:
         return

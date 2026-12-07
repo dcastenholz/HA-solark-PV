@@ -95,10 +95,12 @@ class SolArkSensorEntity(SensorEntity, ABC):
 
     @property
     def entry_class(self) -> type[BaseSensorEntry]:
+        """Return the map entry class that defines this sensor."""
         return self.entity_description.entry_class
 
     @property
     def icon(self) -> str | None:
+        """Return the mapped icon or the entity description icon."""
         icon = self.entry_class.dynamic_icon(self.data_value)
         if icon is not None:
             return icon
@@ -106,6 +108,7 @@ class SolArkSensorEntity(SensorEntity, ABC):
 
     @property
     def native_value(self) -> Any | None:
+        """Return the mapped display value or raw sensor value."""
         value = self.entry_class.dynamic_native_value(self.data_value)
         if value is not None:
             return value
@@ -114,18 +117,31 @@ class SolArkSensorEntity(SensorEntity, ABC):
     @property
     @abstractmethod
     def data_value(self):
-        pass
+        """Return the raw value used by this sensor."""
 
 
-class SolArkCoordinatorEntity(CoordinatorEntity, ABC):
-    """Adds coordinator data access only."""
+class SolArkCoordinatorSensor(CoordinatorEntity, SolArkSensorEntity):
+    """Sensors backed by coordinator data."""
+
+    runtime_data: SolArkData
+
+    def __init__(
+        self,
+        runtime_data: SolArkData,
+        description: SolArkSensorEntityDescription,
+    ):
+        """Initialize a sensor backed by coordinator data."""
+        SolArkSensorEntity.__init__(self, runtime_data, description)
+        CoordinatorEntity.__init__(self, runtime_data.coordinator)
 
     @property
     def data(self):
+        """Return the current coordinator data."""
         return self.coordinator.data
 
     @property
     def data_value(self):
+        """Return this sensor's value from coordinator data."""
         data = self.data
         if data is None:
             return None
@@ -133,23 +149,17 @@ class SolArkCoordinatorEntity(CoordinatorEntity, ABC):
 
     @property
     def available(self) -> bool:
+        """Report unavailable when the inverter data cache is absent or stale."""
+        cached_data = self.runtime_data.last_data_updated
+        return (
+            self._coordinator_is_available()
+            and bool(cached_data.data)
+            and cached_data.age.total_seconds() < self.runtime_data.config_data.max_stale_data_age_seconds
+        )
+
+    def _coordinator_is_available(self) -> bool:
+        """Return Home Assistant's coordinator availability state."""
         return super().available
-
-    async def async_added_to_hass(self) -> None:
-        """Call when coordinator entities are added."""
-        await super().async_added_to_hass()
-
-
-class SolArkCoordinatorSensor(SolArkCoordinatorEntity, SolArkSensorEntity):
-    """Sensors backed by coordinator data."""
-
-    def __init__(
-        self,
-        runtime_data: SolArkData,
-        description: SolArkSensorEntityDescription,
-    ):
-        SolArkSensorEntity.__init__(self, runtime_data, description)
-        SolArkCoordinatorEntity.__init__(self, runtime_data.coordinator)
 
     async def async_added_to_hass(self) -> None:
         """Handler for when entities are added (or enabled) to HomeAssistant."""
@@ -183,10 +193,12 @@ class SolArkStaticValueSensor(SolArkSensorEntity):
 
     @property
     def data_value(self):
+        """Static value sensors just return None."""
         return None
 
     @property
     def native_value(self) -> SensorValue:
+        """Return the configured static value."""
         if self._attr_native_value is None:
             raise RuntimeError(f"The sensor '{self._attr_name}' is a {type(self).__name__}, so '_attr_native_value' must be set.")
         return self._attr_native_value
@@ -200,6 +212,7 @@ class SolArkConfigSensor(SolArkStaticValueSensor):
         runtime_data: SolArkData,
         description: SolArkSensorEntityDescription,
     ):
+        """Initialize a sensor exposing integration configuration."""
         super().__init__(runtime_data, description)
         self._attr_native_value = runtime_data.name
         self.extra_state_attributes = ConfigSensor.get_data(runtime_data.config_entry)
@@ -208,12 +221,18 @@ class SolArkConfigSensor(SolArkStaticValueSensor):
 class SolArkMetricsSensor(SolArkCoordinatorSensor):
     """Sensor to handle coordinator metrics."""
 
+    @property
+    def available(self) -> bool:
+        """Keep coordinator metrics available even if inverter data is stale."""
+        return self._coordinator_is_available()
+
 
 class SolArkTOU_TimeSensor(SolArkCoordinatorSensor):
     """Sensor formatting a TOU time value."""
 
     @property
     def native_value(self) -> str | None:
+        """Format the time-of-use register value as a clock time."""
         raw_value = self.data.get(self.entity_description.key) if self.data else None
         if not isinstance(raw_value, int):
             return None
@@ -240,6 +259,7 @@ class SolArkDateTimeSensor(SolArkCoordinatorSensor):
 
     @property
     def native_value(self) -> str | None:
+        """Format the sensor timestamp for display."""
         dt = self.data.get(self.entity_description.key) if self.data else None
         if dt is None:
             return None
