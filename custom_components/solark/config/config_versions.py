@@ -7,7 +7,7 @@ from urllib.parse import urlparse
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry
+from homeassistant.helpers import entity_registry as er
 
 from ..const import DEFAULT_MAX_STALE_DATA_AGE_SECONDS, DEFAULT_PORT, DEFAULT_SCAN_INTERVAL, MAX_DEVICE_ID
 from .config_connection_type import CONNECTION_TCP, ConnectionType
@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from .config_data import ConfigData
 
 
-# TODO - Only needed it using PBix config.
+# TODO - Only needed if using PBix config.
 class ConfigVersions:
     """Helpers for migrating and serializing config entry versions."""
 
@@ -30,9 +30,9 @@ class ConfigVersions:
     @staticmethod
     async def migrate_entities_v1_to_v2(hass: HomeAssistant, entry: ConfigEntry) -> None:
         """Migrate entity registry data from version 1 to version 2."""
-        registry = entity_registry.async_get(hass)
+        registry = er.async_get(hass)
 
-        for entity in entity_registry.async_entries_for_config_entry(registry, entry.entry_id):
+        for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
             unique_id = entity.unique_id
 
             # TODO - validate this!!!
@@ -49,9 +49,8 @@ class ConfigVersions:
         hass.config_entries.async_update_entry(entry, version=2)
 
     @staticmethod
-    def from_storage_data_v1(config_data: "ConfigData", data: MappingProxyType[str, Any]) -> None:
-        """
-        Initialize the ConfigData object from a ConfigEntry with a single url stored in entry.data[CONF_HOST].
+    def from_storage_data_v1(config_data: ConfigData, data: MappingProxyType[str, Any]) -> None:
+        """Initialize the ConfigData object from a ConfigEntry with a single url stored in entry.data[CONF_HOST].
 
         The hostname (entry.data[CONF_HOST]) can be a valid URL (e.g. 192.168.2.2) or a serial port name (e.g. /dev/ttyUSB0 or COM1).
         If the hostname is not a valid URL, it will be interpreted as a serial port name.
@@ -60,7 +59,9 @@ class ConfigVersions:
         If the device ID is not specified, it will default to 1.
 
         The connection type is determined based on the hostname. If the hostname is a valid URL, it will be interpreted as a TCP connection.
-        If the hostname is a serial port name, it will be interpreted as a serial connection."""
+        If the hostname is a serial port name, it will be interpreted as a serial connection.
+        """
+
         config_data.name = str(data.get(CONF_NAME))
 
         parsed = urlparse(f"//{data[CONF_HOST]}")
@@ -95,7 +96,7 @@ class ConfigVersions:
         config_data.max_stale_data_age_seconds = data.get(CONF_MAX_STALE_DATA_AGE_SECONDS, DEFAULT_MAX_STALE_DATA_AGE_SECONDS)
 
     @staticmethod
-    def to_storage_data_v1(config_data: "ConfigData") -> dict[str, str]:
+    def to_storage_data_v1(config_data: ConfigData) -> dict[str, str]:
         """Serialize config data using the version 1 storage format."""
         data: dict[str, Any] = {
             CONF_NAME: config_data.name,
