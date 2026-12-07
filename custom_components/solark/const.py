@@ -10,9 +10,11 @@ ATTR_MANUFACTURER = "SolArk"
 DEFAULT_DEVICE_ID: int = 1
 DEFAULT_MAX_STALE_DATA_AGE_SECONDS: int = 300  # 5 minutes
 
+# Per Modbus spec, max register read count for FC03 is 125
+MODBUS_MAX_READ_REGISTER_COUNT = 125
+
 MIN_MAX_REGISTERS_PER_READ = 4  # This is the minimum number of registers that can be read in a single Modbus request. Handles UINT64
-MAX_MAX_REGISTERS_PER_READ = 125
-DEFAULT_MAX_REGISTERS_PER_READ = MAX_MAX_REGISTERS_PER_READ
+
 
 MIN_SCAN_INTERVAL_SECONDS: int = 5
 MIN_DEVICE_ID: int = 1

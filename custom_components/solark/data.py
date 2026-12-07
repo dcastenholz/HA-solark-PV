@@ -12,7 +12,7 @@ from homeassistant.helpers.entity import EntityDescription
 
 from .config.config_data import ConfigData
 from .config.config_schema import CONF_OPTION_MAX_REGISTERS_PER_READ
-from .const import ATTR_MANUFACTURER, DEFAULT_MAX_REGISTERS_PER_READ, DOMAIN
+from .const import ATTR_MANUFACTURER, DOMAIN, MODBUS_MAX_READ_REGISTER_COUNT
 from .coordinator.coordinator_data import CoordinatorData
 from .coordinator.coordinator_metrics import CoordinatorMetrics
 from .coordinator.coordinator_metrics_storage import MetricsStorage
@@ -90,7 +90,7 @@ class SolArkData:
         self.modbus_client = SolArkModbusClient(
             self.modbus_config,
             self.register_map,
-            entry.options.get(CONF_OPTION_MAX_REGISTERS_PER_READ, DEFAULT_MAX_REGISTERS_PER_READ),
+            entry.options.get(CONF_OPTION_MAX_REGISTERS_PER_READ, MODBUS_MAX_READ_REGISTER_COUNT),
         )
 
         # ---- metrics (must exist before storage restore) ----

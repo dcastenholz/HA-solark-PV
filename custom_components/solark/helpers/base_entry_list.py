@@ -88,7 +88,7 @@ class BaseEntryList:
 
     TIME_OF_USE_ALL_SENSORS: list[BaseEntry] = TIME_OF_USE_SENSORS + TIME_OF_USE_REGISTER_COLLECTION.as_list
 
-    # These ranges are set up to read up to 125 registers per read which is the SolArk modbus max.
+    # These ranges are set up to read up to 125 registers per read which is the Modbus max.
     # They may be further broken down into smaller ranges if the user sets a lower 'max registers per read' option.
     READ_REALTIME_REGISTER_COLLECTION = RegisterCollection(
         ranges=[

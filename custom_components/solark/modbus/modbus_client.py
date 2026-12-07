@@ -10,13 +10,14 @@ read, check for a successful read of all data, and return the last complete data
 If the read was not successful, then return the last known values if they are not too old, otherwise return an error message.
 """
 
+from collections.abc import Iterator
 import logging
 import threading
-from typing import Iterator
 
 from pymodbus.exceptions import ConnectionException, ModbusException, ModbusIOException
 
 from ..config.config_connection_type import ConnectionType
+from ..const import MODBUS_MAX_READ_REGISTER_COUNT
 from ..entry_map.base_entry import BaseRegisterEntry
 from ..entry_map.binary_sensor_entry import RegisterBoolEntry
 from ..entry_map.register_collection import RegisterCollection
@@ -28,9 +29,6 @@ from .modbus_config import ModbusConfig
 from .pymodbus_wrapper import ModbusClientWrapper, ModbusResponse, ModbusResponseError
 
 _LOGGER = logging.getLogger(__name__)
-
-# Per SolArk modbus documentation, register read count is 0x0001~ 0x007D, or 1 to 125
-MAX_READ_REGISTER_COUNT = 125
 
 
 class ModbusDecodeError(RuntimeError):
@@ -62,7 +60,8 @@ class SolArkModbusClient:
         It is an undocumented feature. A failure in the pymodbus client creation
         used to leave the hub in an unrecoverable state. By explicitly handling it,
         we handle a failure at any point, as well as any reconnection attempt that
-        pymodbus does not handle properly."""
+        pymodbus does not handle properly.
+        """
 
         if self._client is None:
             raise ConnectionException("Modbus client is not initialized")
@@ -166,8 +165,8 @@ class SolArkModbusClient:
         address: int = register_range.start.address
         register_count: int = register_range.register_count
 
-        if register_count < 1 or register_count > MAX_READ_REGISTER_COUNT:
-            raise ValueError(f"Register count ({register_count}) must be between 1 and {MAX_READ_REGISTER_COUNT}")
+        if register_count < 1 or register_count > MODBUS_MAX_READ_REGISTER_COUNT:
+            raise ValueError(f"Register count ({register_count}) must be between 1 and {MODBUS_MAX_READ_REGISTER_COUNT}")
 
         with self._lock:
             _LOGGER.debug(
@@ -380,7 +379,7 @@ class SolArkModbusClient:
         try:
             if self._client:
                 self._client.close()
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             _LOGGER.exception("Error closing modbus client connection: %s", e)
         finally:
             self._connected = False

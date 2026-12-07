@@ -8,7 +8,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .config.config_option import SolArkOptionEntityMixin
 from .config.config_schema import CONF_OPTION_MAX_REGISTERS_PER_READ
-from .const import DEFAULT_MAX_REGISTERS_PER_READ, MAX_MAX_REGISTERS_PER_READ, MIN_MAX_REGISTERS_PER_READ
+from .const import MIN_MAX_REGISTERS_PER_READ, MODBUS_MAX_READ_REGISTER_COUNT
 from .data import SolArkData
 
 
@@ -78,10 +78,10 @@ class SolArkMaxRegistersPerReadNumber(SolArkOptionNumber):
     """Set the maximum number of registers read in one Modbus request."""
 
     option_key = CONF_OPTION_MAX_REGISTERS_PER_READ
-    default_value = DEFAULT_MAX_REGISTERS_PER_READ
+    default_value = MODBUS_MAX_READ_REGISTER_COUNT
     _attr_translation_key = "max_registers_per_read"
     _attr_native_min_value = MIN_MAX_REGISTERS_PER_READ
-    _attr_native_max_value = MAX_MAX_REGISTERS_PER_READ
+    _attr_native_max_value = MODBUS_MAX_READ_REGISTER_COUNT
 
     async def async_after_option_changed(self, new_value: int):
         """Apply the new max registers per read limit to the Modbus client."""
