@@ -18,8 +18,10 @@ class EntityDescriptionHelper:
 
     @staticmethod
     def _set_entity_registry_enabled_default(entries: list[BaseEntry], enabled: bool) -> None:
-        """Sets a list of entries to be enabled or disabled by default
-        This only affects the entries on first setup of the integration."""
+        """Sets a list of entries to be enabled or disabled by default.
+
+        This only affects the entries on first setup of the integration.
+        """
 
         for entry in entries:
             entry.entity_description = replace(entry.entity_description, entity_registry_enabled_default=enabled)

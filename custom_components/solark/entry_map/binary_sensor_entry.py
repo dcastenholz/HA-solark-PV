@@ -1,7 +1,8 @@
 """Binary sensor map entries for SolArk entities."""
 
+from collections.abc import Callable
 import logging
-from typing import TYPE_CHECKING, Any, Callable, Self, TypedDict, Unpack
+from typing import TYPE_CHECKING, Any, Self, TypedDict, Unpack
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.const import EntityCategory
@@ -10,7 +11,7 @@ from .._binary_sensor.binary_sensor_dynamic_value_set import BinarySensorDynamic
 from .._binary_sensor.binary_sensor_entity_description import SolArkBinarySensorEntityDescription
 from .._binary_sensor.binary_sensor_mixin import BinarySensorMixin
 from ..coordinator.coordinator_metrics import CoordinatorMetrics
-from .base_entry import BaseEntry, BaseRegisterEntry
+from .base_entry import BaseEntry, BaseEntryOptional, BaseRegisterEntry
 
 if TYPE_CHECKING:
     from ..data import SolArkData
@@ -19,21 +20,11 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 
-class BinarySensorEntryOptional(TypedDict, total=False):
+class BinarySensorEntryOptional(BaseEntryOptional, TypedDict, total=False):
     """Optional keyword arguments for binary sensor map entries."""
-
-    icon: str
-    entity_registry_enabled_default: bool
-    entity_category: EntityCategory
-    description: str
-    exclude_from_recorder: bool
-    should_poll: bool
 
     device_class: BinarySensorDeviceClass
     binary_sensor_dynamic_values: BinarySensorDynamicValueSet
-
-    # TODO - Is this unused???
-    set_sensor_value: Callable[[Any, "SolArkData"], None]
 
 
 class BaseBinarySensorEntry(BaseEntry[SolArkBinarySensorEntityDescription, bool], BinarySensorMixin):
@@ -96,6 +87,6 @@ class MetricsSuccessFailureEntry(BaseBinarySensorEntry):
             name,
         )
 
-    def calc_sensor_value(self: Self, runtime_data: "SolArkData") -> None:
+    def calc_sensor_value(self: Self, runtime_data: SolArkData) -> None:
         """Calculate the sensor value from coordinator metrics."""
         self._sensor_value = self.metric(runtime_data.coordinator_metrics)

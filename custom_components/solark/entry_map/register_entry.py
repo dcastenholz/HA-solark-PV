@@ -1,10 +1,9 @@
 """Register map entries for modbus register-backed sensors."""
 
 from abc import ABC
-from collections.abc import Callable
 from enum import Enum
 import logging
-from typing import TYPE_CHECKING, Any, Self, TypedDict, Unpack
+from typing import TYPE_CHECKING, Self, TypedDict, Unpack
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import EntityCategory
@@ -12,7 +11,7 @@ from homeassistant.const import EntityCategory
 from .._sensor.sensor_class import SensorClass
 from .._sensor.sensor_entity_description import NativeUnit, SolArkSensorEntityDescription
 from .._sensor.sensor_mixin import SensorMixin
-from ..entry_map.base_entry import BaseRegisterEntry
+from ..entry_map.base_entry import BaseEntryOptional, BaseRegisterEntry
 
 if TYPE_CHECKING:
     from ..data import SolArkData
@@ -20,30 +19,8 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 
-# ----------------------------------
-# Data Type Enum
-# ----------------------------------
-# TODO - Unused strings??? convert to auto()
-class DataType(Enum):
-    """Supported Modbus register data types."""
-
-    INT16 = "int16"
-    UINT16 = "uint16"
-    INT32 = "int32"
-    UINT32 = "uint32"
-    INT64 = "int64"
-    UINT64 = "uint64"
-
-
-class RegisterEntryOptional(TypedDict, total=False):
-    """Optional keyword arguments for register-backed entries."""
-
-    icon: str
-    entity_registry_enabled_default: bool
-    entity_category: EntityCategory
-    description: str
-    exclude_from_recorder: bool
-    should_poll: bool
+class RegisterEntryOptional(BaseEntryOptional, TypedDict, total=False):
+    """Optional keyword arguments for register-backed map entries."""
 
     device_class: SensorDeviceClass
     sensor_class: SensorClass
@@ -51,8 +28,6 @@ class RegisterEntryOptional(TypedDict, total=False):
     state_class: SensorStateClass | None
     native_unit: NativeUnit
 
-    # TODO - Is this unused???
-    set_sensor_value: Callable[[Any, SolArkData], None]
     scale: float
     offset: int
 
@@ -62,6 +37,21 @@ class RegisterEntryOptional(TypedDict, total=False):
 # ----------------------------------
 class BaseRegisterSensorEntry[TSensorValue](BaseRegisterEntry[SolArkSensorEntityDescription, TSensorValue], SensorMixin[TSensorValue], ABC):
     """Base class for registry based sensors."""
+
+
+# ----------------------------------
+# Data Type Enum
+# ----------------------------------
+# TODO - Unused strings??? convert to auto()
+class DataType(Enum):
+    """Supported Numeric register data types."""
+
+    INT16 = "int16"
+    UINT16 = "uint16"
+    INT32 = "int32"
+    UINT32 = "uint32"
+    INT64 = "int64"
+    UINT64 = "uint64"
 
 
 class RegisterNumericEntry[TSensorValue](BaseRegisterSensorEntry[TSensorValue], ABC):

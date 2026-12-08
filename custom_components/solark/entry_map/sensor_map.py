@@ -8,6 +8,6 @@ from .sensor_entry import BaseSensorEntry
 
 
 class SensorMap(BaseMap[BaseSensorEntry], ABC):
-    """Sensor map may contain entries of any type that is a subclass of BaseEntry"""
+    """Sensor map may contain entries of any type that is a subclass of BaseEntry."""
 
     _entry_type = BaseEntry
