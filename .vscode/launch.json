@@ -16,7 +16,11 @@
         "${workspaceFolder}",
         "--skip-pip"
       ],
-      "preLaunchTask": "SolArk: Install and Build"
+      "preLaunchTask": "SolArk: Install and Build",
+      "presentation": {
+        "group": "Sol-Ark",
+        "order": 1
+      }
     }
   ]
 }

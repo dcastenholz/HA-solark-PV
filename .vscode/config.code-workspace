@@ -1,0 +1,23 @@
+{
+	"folders": [
+		{
+			"name": "solark",
+			"path": ".."
+		},
+		{
+			"name": "core",
+			"path": "../.."
+		}
+	],
+	"settings": {
+		"chat.disableAIFeatures": false,
+		"python.analysis.exclude": [
+            "${workspaceFolder:core}/**"
+		],
+		"pylint.ignorePatterns": [
+		    "${workspaceFolder:core}/**"
+		],
+		"prettier.resolveGlobalModules": false,
+		"prettier.requireConfig": true
+	}
+}
