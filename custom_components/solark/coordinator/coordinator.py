@@ -163,6 +163,10 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
                     pipeline_ok = await self.hass.async_add_executor_job(
                         modbus_client.read_register_collection, BaseEntryList.TIME_OF_USE_REGISTER_COLLECTION, enabled_entries
                     )
+
+                    # Update the Time of Use configuration model.
+                    self._runtime_data.tou.refresh_current_from_registers()
+
                 else:
                     pipeline_ok = True
 
@@ -252,6 +256,7 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
 
     def _try_get_cached_data(self) -> dict[str, SensorValue]:
         """Use last successful data if it's not too old.
+
         Logs warnings or errors as needed.
         """
 
@@ -310,6 +315,9 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
                 modbus_client.read_register_collection, BaseEntryList.TIME_OF_USE_REGISTER_COLLECTION, enabled_entries
             )
 
+            # Update the Time of Use configuration model.
+            self._runtime_data.tou.refresh_current_from_registers()
+
             if not success:
                 _LOGGER.error("Failed to refresh Time of Use registers")
                 return False
@@ -318,12 +326,8 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
             map_processor = CoordinatorMapProcessor(self._runtime_data)
             await self.hass.async_add_executor_job(map_processor.post_process)
 
-            # Recalculate derived sensor values.
-            map_processor = CoordinatorMapProcessor(self._runtime_data)
-            await self.hass.async_add_executor_job(map_processor.post_process)
-
             # Update the Time of Use configuration model.
-            self._runtime_data.tou.refresh_current_from_registers()
+            # self._runtime_data.tou.refresh_current_from_registers()
 
             # Collect only the TOU entities.
             tou_keys = {entry.key for entry in BaseEntryList.TIME_OF_USE_REGISTER_COLLECTION}
