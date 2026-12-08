@@ -5,11 +5,9 @@
       "label": "SolArk: Install and Build",
       "type": "shell",
       "command": "bash",
-      "args": [
-        "scripts/build-frontend.sh"
-      ],
+      "args": ["scripts/build-frontend.sh"],
       "options": {
-        "cwd": "${workspaceFolder:config}"
+        "cwd": "${workspaceFolder:solark}"
       },
       "problemMatcher": []
     }

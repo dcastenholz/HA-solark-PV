@@ -11,7 +11,7 @@
       "module": "homeassistant",
       "justMyCode": false,
       "args": [
-        "--debug",
+        // "--debug",
         "-c",
         "${workspaceFolder}",
         "--skip-pip"
