@@ -43,6 +43,7 @@ CONF_OPTION_READ_TIME_OF_USE_REGISTERS = "read_time_of_use_registers"
 CONF_OPTION_ENABLE_REGISTER_WRITES = "enable_register_writes"
 CONF_OPTION_ENABLE_EXTENDED_DATA_METRICS = "enable_extended_data_metrics"
 
+# User interface config options definitions.
 OPTION_DEFINITIONS = (
     {
         "key": CONF_OPTION_READ_TIME_OF_USE_REGISTERS,

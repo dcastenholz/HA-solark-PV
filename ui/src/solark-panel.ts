@@ -2,6 +2,7 @@ import { LitElement, html, css, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
 import type { HomeAssistant } from "custom-card-helpers";
 import "./components/solark-options.js";
+import "./components/solark-tou.js";
 import type { OptionDefinition, OptionsData, OptionsResponse } from "./option-types.js";
 type EntityRegistryEntry = {
   entity_id: string;
@@ -23,7 +24,7 @@ export class SolarkPanel extends LitElement {
   public hass?: HomeAssistant;
 
   @state()
-  private _view: "overview" | "options" = "overview";
+  private _view: "overview" | "options" | "tou" = "overview";
 
   @state()
   private _entry?: ConfigEntry;
@@ -124,36 +125,68 @@ export class SolarkPanel extends LitElement {
     }
   }
 
+
   render() {
     return html`
       <nav aria-label="Sol-Ark panel">
         <button
           aria-current=${this._view === "overview" ? "page" : nothing}
           @click=${() => (this._view = "overview")}
-        >Overview</button>
+        >
+          Overview
+        </button>
+
         <button
           aria-current=${this._view === "options" ? "page" : nothing}
           @click=${() => (this._view = "options")}
-        >Options</button>
+        >
+          Options
+        </button>
+
+        <button
+          aria-current=${this._view === "tou" ? "page" : nothing}
+          @click=${() => (this._view = "tou")}
+        >
+          Time of Use
+        </button>
       </nav>
+
       ${this._view === "overview"
-        ? html`<div class="banner">
-            Sol-Ark Integration
-            <button type="button" @click=${() => window.location.reload()}>
-              Reload UI files
-            </button>
-          </div>`
+        ? html`
+            <div class="banner">
+              Sol-Ark Integration
+              <button
+                type="button"
+                @click=${() => window.location.reload()}
+              >
+                Reload UI files
+              </button>
+            </div>
+          `
         : this._entry && this.hass
-          ? html`<solark-options
-              .hass=${this.hass}
-              .configEntryId=${this._entry.entry_id}
-              .options=${this._entry.options}
-              .definitions=${this._entry.definitions}
-              .entityIds=${this._entry.optionEntityIds}
-              @options-updated=${(event: CustomEvent<OptionsData>) =>
-              this._handleOptionsUpdated(event)}
-            ></solark-options>`
-          : html`<div class="banner">${this._entryError ?? "Loading Sol-Ark options…"}</div>`}
+          ? this._view === "options"
+            ? html`
+                <solark-options
+                  .hass=${this.hass}
+                  .configEntryId=${this._entry.entry_id}
+                  .options=${this._entry.options}
+                  .definitions=${this._entry.definitions}
+                  .entityIds=${this._entry.optionEntityIds}
+                  @options-updated=${(event: CustomEvent<OptionsData>) =>
+                this._handleOptionsUpdated(event)}
+                ></solark-options>
+              `
+            : html`
+                <solark-tou
+                  .hass=${this.hass}
+                  .configEntryId=${this._entry.entry_id}
+                ></solark-tou>
+              `
+          : html`
+              <div class="banner">
+                ${this._entryError ?? "Loading Sol-Ark settings…"}
+              </div>
+            `}
     `;
   }
 }

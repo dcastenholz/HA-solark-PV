@@ -16,7 +16,8 @@ from .const import DOMAIN
 from .coordinator.coordinator import SolArkCoordinator
 from .data import SolArkData
 from .helpers.entity_description_helper import EntityDescriptionHelper
-from .ui_support.websocket import register_commands
+from .ui_support.websocket.options import register_commands as register_options_commands
+from .ui_support.websocket.tou import register_commands as register_tou_commands
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS: list[Platform] = [
@@ -95,7 +96,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     _LOGGER.info("Sol-Ark async_setup called")
 
-    register_commands(hass)
+    register_options_commands(hass)
+    register_tou_commands(hass)
 
     frontend_path = Path(__file__).parent / "ui"
     javascript_file = frontend_path / "solark-panel.js"

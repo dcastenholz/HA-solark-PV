@@ -115,10 +115,6 @@ class RegisterBitFieldEntry(RegisterIntEntry):
     configured data type, so this supports 16-, 32-, and 64-bit values.
     """
 
-    DEFAULTS = {
-        "state_class": None,
-    }
-
     def __init__(
         self, address: int, key: str, name: str, data_type: DataType = DataType.UINT16, **kwargs: Unpack[RegisterEntryOptional]
     ) -> None:
@@ -486,14 +482,6 @@ class SOCEntry(RegisterIntEntry):
         "native_unit": NativeUnit.PERCENT,
         "device_class": SensorDeviceClass.BATTERY,
         "state_class": SensorStateClass.MEASUREMENT,
-    }
-
-
-class TimeOfUse_EnabledEntry(RegisterBitFieldEntry):
-    """Register entry for time-of-use enabled values."""
-
-    DEFAULTS = {
-        "entity_category": EntityCategory.DIAGNOSTIC,
     }
 
 

@@ -6,8 +6,8 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
-from ..config.config_schema import OPTION_DEFINITIONS
-from ..const import DOMAIN
+from ...config.config_schema import OPTION_DEFINITIONS
+from ...const import DOMAIN
 
 
 @websocket_api.websocket_command(
