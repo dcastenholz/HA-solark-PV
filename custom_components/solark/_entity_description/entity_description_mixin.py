@@ -1,11 +1,13 @@
 """Shared entity description behavior for Sol-Ark map entries."""
 
-from typing import Any, Generic
+from typing import Any
 
-from .register_value_types import EntityDescriptionFactory, TEntityDescription, TSensorValue
+from homeassistant.helpers.entity import EntityDescription
+
+from .register_value_types import EntityDescriptionFactory, SensorValueType
 
 
-class EntityDescriptionMixin(Generic[TEntityDescription, TSensorValue]):
+class EntityDescriptionMixin[TEntityDescription: EntityDescription, TSensorValue: SensorValueType]:
     """Mixin for entities with entity descriptions."""
 
     _entity_description: TEntityDescription

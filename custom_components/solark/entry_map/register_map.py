@@ -1,14 +1,14 @@
 """Class for defining and processing entries that are read from registers."""
 
 from abc import ABC
-from typing import Iterator
+from collections.abc import Iterator
 
 from ..entry_map.base_entry import BaseRegisterEntry
 from ..entry_map.base_map import BaseMap
 
 
 class RegisterMap(BaseMap[BaseRegisterEntry], ABC):
-    """Register map may contain only entries that are, or are a subclass of, RegisterEntry"""
+    """Register map may contain only entries that are, or are a subclass of, RegisterEntry."""
 
     _entry_type = BaseRegisterEntry
 

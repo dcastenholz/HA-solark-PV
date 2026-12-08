@@ -1,39 +1,24 @@
 """Register value type aliases for SolArk."""
 
-# pylint: disable=invalid-name
-
-import datetime
-from typing import Any, Generic, Protocol, TypeVar, Union
+import datetime as dt
+from typing import Any, Protocol
 
 from homeassistant.helpers.entity import EntityDescription
 
-# TODO - Cleanup any combinable  types.
-NumericValue = Union[int, float]
-SensorValue = Union[int, float, str, datetime.datetime, None]
-KeyValue = Union[int, str, bool]
-RegisterValue = int
+# Value types
+type NumericValue = int | float
+type SensorValue = int | float | str | dt.datetime | None
+type KeyValue = int | str | bool
+type RegisterValue = int
+
+# Generic type constraints
+type SensorValueType = int | float | str | bool
+type NumericRegisterValueType = int | float | str
+type MappedSensorValueType = int | str | bool
 
 
-TEntityDescription = TypeVar(
-    "TEntityDescription",
-    bound=EntityDescription,
-)
-
-TEntityDescription_co = TypeVar(
-    "TEntityDescription_co",
-    bound=EntityDescription,
-    covariant=True,
-)
-
-TSensorValue = TypeVar("TSensorValue", int, float, str, bool)
-TNumericRegisterValue = TypeVar("TNumericRegisterValue", int, float, str)
-TMappedSensorValue = TypeVar("TMappedSensorValue", int, str, bool)
-
-EntryT_contra = TypeVar("EntryT_contra", bound=type[Any], contravariant=True)
-
-
-class EntityDescriptionFactory(Protocol, Generic[TEntityDescription_co, EntryT_contra]):
-    """Protocol for factory that creates entity descriptions from entry options."""
+class EntityDescriptionFactory[TEntityDescription: EntityDescription, EntryT: type[Any]](Protocol):
+    """Protocol for factories that create entity descriptions from entry options."""
 
     @classmethod
     def from_kwargs(
@@ -41,11 +26,11 @@ class EntityDescriptionFactory(Protocol, Generic[TEntityDescription_co, EntryT_c
         *,
         key: str,
         name: str | None,
-        entry_class: EntryT_contra,
+        entry_class: EntryT,
         opts: dict[str, Any],
-    ) -> TEntityDescription_co:
+    ) -> TEntityDescription:
         """Create an entity description from entry configuration."""
         ...
 
 
-TEntityDescriptionFactory = TypeVar("TEntityDescriptionFactory", bound=EntityDescriptionFactory[Any, Any])
+type EntityDescriptionFactoryType = type[EntityDescriptionFactory[EntityDescription, type[Any]]]

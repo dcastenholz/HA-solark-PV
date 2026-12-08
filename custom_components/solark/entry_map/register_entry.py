@@ -4,12 +4,11 @@ from abc import ABC
 from collections.abc import Callable
 from enum import Enum
 import logging
-from typing import TYPE_CHECKING, Any, Generic, Self, TypedDict, Unpack
+from typing import TYPE_CHECKING, Any, Self, TypedDict, Unpack
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import EntityCategory
 
-from .._entity_description.register_value_types import TSensorValue
 from .._sensor.sensor_class import SensorClass
 from .._sensor.sensor_entity_description import NativeUnit, SolArkSensorEntityDescription
 from .._sensor.sensor_mixin import SensorMixin
@@ -61,13 +60,11 @@ class RegisterEntryOptional(TypedDict, total=False):
 # ----------------------------------
 # Register Entry
 # ----------------------------------
-class BaseRegisterSensorEntry(
-    Generic[TSensorValue], BaseRegisterEntry[SolArkSensorEntityDescription, TSensorValue], SensorMixin[TSensorValue], ABC
-):
+class BaseRegisterSensorEntry[TSensorValue](BaseRegisterEntry[SolArkSensorEntityDescription, TSensorValue], SensorMixin[TSensorValue], ABC):
     """Base class for registry based sensors."""
 
 
-class RegisterNumericEntry(Generic[TSensorValue], BaseRegisterSensorEntry[TSensorValue], ABC):
+class RegisterNumericEntry[TSensorValue](BaseRegisterSensorEntry[TSensorValue], ABC):
     """Base class for all numeric value registrer based sensors."""
 
     data_type: DataType

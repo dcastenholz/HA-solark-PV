@@ -3,12 +3,12 @@
 from abc import ABC
 from collections.abc import Callable
 import logging
-from typing import TYPE_CHECKING, Any, Generic, Self
+from typing import TYPE_CHECKING, Any, Self
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import EntityCategory
 
-from .._entity_description.register_value_types import TSensorValue
+from .._entity_description.register_value_types import SensorValueType
 from .._sensor.sensor_class import SensorClass
 from .._sensor.sensor_entity_description import NativeUnit, SolArkSensorEntityDescription
 from .._sensor.sensor_mixin import SensorMixin
@@ -22,7 +22,9 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 
-class BaseSensorEntry(Generic[TSensorValue], BaseEntry[SolArkSensorEntityDescription, TSensorValue], SensorMixin[TSensorValue], ABC):
+class BaseSensorEntry[TSensorValue: SensorValueType](
+    BaseEntry[SolArkSensorEntityDescription, TSensorValue], SensorMixin[TSensorValue], ABC
+):
     """Base class for all sensors.
 
     BaseSensorEntry[TSensorValue]
@@ -41,11 +43,6 @@ class BaseSensorEntry(Generic[TSensorValue], BaseEntry[SolArkSensorEntityDescrip
     DEFAULTS = {
         "sensor_class": SensorClass.COORDINATOR,
     }
-
-
-# TODO - Review all uses of this class for possible BaseSensorEntry inheritance instead
-class SensorEntry_NoSet(Generic[TSensorValue], BaseSensorEntry[TSensorValue]):
-    """Sensor entry that uses the default sensor value behavior."""
 
 
 class MetricsEntry(BaseSensorEntry):
@@ -81,7 +78,7 @@ class MetricsEntry(BaseSensorEntry):
 # ----------------------------
 # Power
 # ----------------------------
-class PowerEntry(SensorEntry_NoSet[float]):
+class PowerEntry(BaseSensorEntry[float]):
     """Sensor entry for power values."""
 
     DEFAULTS = {
@@ -94,7 +91,7 @@ class PowerEntry(SensorEntry_NoSet[float]):
 # ----------------------------
 # Energy Total Increasing
 # ----------------------------
-class EnergyTotalIncreasingCalculatedEntry(SensorEntry_NoSet[float]):
+class EnergyTotalIncreasingCalculatedEntry(BaseSensorEntry[float]):
     """Sensor entry for total increasing energy values."""
 
     DEFAULTS = {
@@ -107,7 +104,7 @@ class EnergyTotalIncreasingCalculatedEntry(SensorEntry_NoSet[float]):
 # ----------------------------
 # Diagnostic
 # ----------------------------
-class DiagnosticEntry(SensorEntry_NoSet[str]):
+class DiagnosticEntry(BaseSensorEntry[str]):
     """Sensor entry for diagnostic values."""
 
     DEFAULTS = {
@@ -119,7 +116,7 @@ class DiagnosticEntry(SensorEntry_NoSet[str]):
 # ----------------------------
 # Config
 # ----------------------------
-class ConfigInfoEntry(SensorEntry_NoSet[str]):
+class ConfigInfoEntry(BaseSensorEntry[str]):
     """Sensor entry for configuration values."""
 
     DEFAULTS = {

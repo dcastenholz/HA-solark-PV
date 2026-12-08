@@ -3,12 +3,13 @@
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 import logging
-from typing import TYPE_CHECKING, Any, Generic, Self, TypedDict, Unpack
+from typing import TYPE_CHECKING, Any, Self, TypedDict, Unpack
 
 from homeassistant.const import EntityCategory
+from homeassistant.helpers.entity import EntityDescription
 
 from .._entity_description.entity_description_mixin import EntityDescriptionMixin
-from .._entity_description.register_value_types import NumericValue, TEntityDescription, TSensorValue
+from .._entity_description.register_value_types import NumericValue, SensorValueType
 
 if TYPE_CHECKING:
     from ..data import SolArkData
@@ -29,7 +30,9 @@ class BaseEntryOptional(TypedDict, total=False):
     set_sensor_value: Callable[[Any, SolArkData], None]
 
 
-class BaseEntry(Generic[TEntityDescription, TSensorValue], EntityDescriptionMixin[TEntityDescription, TSensorValue], ABC):
+class BaseEntry[TEntityDescription: EntityDescription, TSensorValue: SensorValueType](
+    EntityDescriptionMixin[TEntityDescription, TSensorValue], ABC
+):
     """Base class for all entries.
 
     Abstract base class for all sensors and binarysensors.
@@ -92,7 +95,7 @@ class BaseEntry(Generic[TEntityDescription, TSensorValue], EntityDescriptionMixi
 
     def calc_sensor_value(self: Self, runtime_data: SolArkData) -> None:
         """Overridable method to calculate and store this entry's sensor value."""
-        return
+        _ = runtime_data
 
     def process_sensor_value(self: Self, runtime_data: SolArkData):
         """Process this entry's sensor value using a custom hook or default logic."""
@@ -162,7 +165,9 @@ class BaseEntry(Generic[TEntityDescription, TSensorValue], EntityDescriptionMixi
         return high, low
 
 
-class BaseRegisterEntry(Generic[TEntityDescription, TSensorValue], BaseEntry[TEntityDescription, TSensorValue], ABC):
+class BaseRegisterEntry[TEntityDescription: EntityDescription, TSensorValue: SensorValueType](
+    BaseEntry[TEntityDescription, TSensorValue], ABC
+):
     """Base register-based entry class."""
 
     address: int

@@ -8,11 +8,11 @@ if TYPE_CHECKING:
 USE_TEST_CONFIG_VALUES: bool = True
 
 
-class DevOptions_ConfigData_DebugValues:  # pylint: disable=invalid-name
+class DevOptions_ConfigData_DebugValues:
     """Insert debugging values into the config data."""
 
     @staticmethod
-    def modify_config_data_with_debug_values_v1(config_data: "ConfigData") -> None:
+    def modify_config_data_with_debug_values_v1(config_data: ConfigData) -> None:
         """Insert debugging values into the config data."""
         if not USE_TEST_CONFIG_VALUES:
             return

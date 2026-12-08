@@ -1,8 +1,9 @@
 """Base map container for SolArk map entries."""
 
 from abc import ABC
+from collections.abc import Iterator
 import logging
-from typing import TYPE_CHECKING, Any, ClassVar, Generic, Iterator, Type, TypeVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, TypeVar, cast
 
 from homeassistant.const import EntityCategory
 from homeassistant.helpers.entity import EntityDescription
@@ -19,16 +20,16 @@ if TYPE_CHECKING:
     from ..data import SolArkData
 
 
-class BaseMap(Generic[TEntry], ABC):
+class BaseMap[TEntry](ABC):
     """Generic base class for entry-based maps using class attribute collection."""
 
     _entry_type: ClassVar[type[Any]]
     _class_entries: ClassVar[list[Any]]
 
     _entries: list[TEntry]
-    runtime_data: "SolArkData"
+    runtime_data: SolArkData
 
-    def __init__(self, runtime_data: "SolArkData"):
+    def __init__(self, runtime_data: SolArkData):
         """Initialize the map from collected class entries."""
         self.runtime_data = runtime_data
 
@@ -73,7 +74,7 @@ class BaseMap(Generic[TEntry], ABC):
             self._validate_entry(entry)
 
     @staticmethod
-    def _collect_entries(mro: tuple[type, ...], entry_cls: Type[Any]) -> list[TEntry]:
+    def _collect_entries(mro: tuple[type, ...], entry_cls: type[Any]) -> list[TEntry]:
         entries: list[TEntry] = []
 
         # Collect all map entry attributes from the class and parent classes

@@ -10,13 +10,13 @@ from homeassistant.util import dt as dt_util
 from .._sensor.sensor_class import SensorClass
 from ..entry_map.binary_sensor_entry import BinaryProblemEntry
 from ..entry_map.sensor_entry import (
+    BaseSensorEntry,
     BatteryMeasurementModeEntry,
     ConfigInfoEntry,
     DiagnosticEntry,
     EnergyTotalIncreasingCalculatedEntry,
     GeneratorRelayEntry,
     PowerEntry,
-    SensorEntry_NoSet,
     TimeOfUse_EnabledEntry,
 )
 from ..entry_map.sensor_map import SensorMap
@@ -79,7 +79,7 @@ def plural(value: int, word: str) -> str:
 # Post processed sensor method definitions
 # ----------------------------------
 @staticmethod
-def firmware_data_updated(entry: SensorEntry_NoSet, runtime_data: SolArkData) -> None:
+def firmware_data_updated(entry: BaseSensorEntry, runtime_data: SolArkData) -> None:
     """Update the firmware sensor value from firmware registers."""
     firmware: str = f"M {get_firmware(int(runtime_data.register_map.INFO_FIRMWARE_M))} / "
     firmware += f"S {get_firmware(int(runtime_data.register_map.INFO_FIRMWARE_S))} / "
@@ -88,21 +88,21 @@ def firmware_data_updated(entry: SensorEntry_NoSet, runtime_data: SolArkData) ->
 
 
 @staticmethod
-def info_mppt_count_data_updated(entry: SensorEntry_NoSet, runtime_data: SolArkData) -> None:
+def info_mppt_count_data_updated(entry: BaseSensorEntry, runtime_data: SolArkData) -> None:
     """Update the MPPT count sensor value."""
     info: tuple[int, int] = get_mppt_phase_info(int(runtime_data.register_map.INFO_MPPT_PHASE_COUNTS_RAW))
     entry.sensor_value = f"{plural(info[0], 'MPPT')}"
 
 
 @staticmethod
-def info_phase_count_data_updated(entry: SensorEntry_NoSet, runtime_data: SolArkData) -> None:
+def info_phase_count_data_updated(entry: BaseSensorEntry, runtime_data: SolArkData) -> None:
     """Update the phase count sensor value."""
     info: tuple[int, int] = get_mppt_phase_info(int(runtime_data.register_map.INFO_MPPT_PHASE_COUNTS_RAW))
     entry.sensor_value = f"{plural(info[1], 'phase')}"
 
 
 @staticmethod
-def system_date_time_data_updated(entry: SensorEntry_NoSet, runtime_data: SolArkData) -> None:
+def system_date_time_data_updated(entry: BaseSensorEntry, runtime_data: SolArkData) -> None:
     """Update the system date time sensor value from raw time registers."""
     register_map: SolArkRegisterMap = runtime_data.register_map
     year_month: tuple[int, int] = register_map.SYSTEM_TIME_YM_RAW.split_bytes_uint16()
@@ -113,20 +113,20 @@ def system_date_time_data_updated(entry: SensorEntry_NoSet, runtime_data: SolArk
 
 
 @staticmethod
-def faultmsg_data_updated(entry: SensorEntry_NoSet, runtime_data: SolArkData) -> None:
+def faultmsg_data_updated(entry: BaseSensorEntry, runtime_data: SolArkData) -> None:
     """Update the fault message sensor value."""
     fault_message_list = translate_fault_code_to_messages(int(runtime_data.register_map.FAULT_INFO_RAW))
     entry.sensor_value = ", ".join(fault_message_list)
 
 
 @staticmethod
-def pv_p_data_updated(entry: SensorEntry_NoSet, runtime_data: SolArkData) -> None:
+def pv_p_data_updated(entry: BaseSensorEntry, runtime_data: SolArkData) -> None:
     """Update the total PV power sensor value."""
     entry.sensor_value = runtime_data.register_map.PV1_P + runtime_data.register_map.PV2_P + runtime_data.register_map.PV3_P
 
 
 @staticmethod
-def totalgridbuy_e_data_updated(entry: SensorEntry_NoSet, runtime_data: SolArkData) -> None:
+def totalgridbuy_e_data_updated(entry: BaseSensorEntry, runtime_data: SolArkData) -> None:
     """Update total grid buy energy from discontiguous raw registers."""
     high: int = int(runtime_data.register_map.TOTALGRIDBUY_E_HIGH_RAW)
     low: int = int(runtime_data.register_map.TOTALGRIDBUY_E_LOW_RAW)
@@ -138,14 +138,14 @@ def totalgridbuy_e_data_updated(entry: SensorEntry_NoSet, runtime_data: SolArkDa
 
 
 @staticmethod
-def has_fault_data_updated(entry: SensorEntry_NoSet[bool], runtime_data: SolArkData) -> None:
+def has_fault_data_updated(entry: BaseSensorEntry[bool], runtime_data: SolArkData) -> None:
     """Update the fault-state test sensor value."""
     # TODO - This is a placeholder for testing. Replace with actual logic to determine if the inverter has a fault.
     entry.sensor_value = random.choice([True, False])
 
 
 @staticmethod
-def time_of_use_enabled_data_updated(entry: SensorEntry_NoSet[bool], runtime_data: SolArkData) -> None:
+def time_of_use_enabled_data_updated(entry: BaseSensorEntry[bool], runtime_data: SolArkData) -> None:
     """Update the time of use enabled sensor value."""
     if entry.register_value is None:
         return
@@ -165,14 +165,14 @@ class SolArkSensorMap(SensorMap):
     FIRMWARE = DiagnosticEntry(key="firmware", name="Firmware Versions", set_sensor_value=firmware_data_updated)
     MPPT_INFO = DiagnosticEntry(key="info_mppt_count", name="MPPT Count", set_sensor_value=info_mppt_count_data_updated)
     PHASE_INFO = DiagnosticEntry(key="info_phase_count", name="Phase Count", set_sensor_value=info_phase_count_data_updated)
-    SYSTEM_DATE_TIME = SensorEntry_NoSet(
+    SYSTEM_DATE_TIME = BaseSensorEntry(
         key="system_date_time", name="System Date Time", icon="mdi:clock", sensor_class=SensorClass.DATETIME, exclude_from_recorder=True, set_sensor_value=system_date_time_data_updated
     )
 
     # TODO - Add 2 separate sensors or get concensus on changing entiity name(s) to match the SolArk documentation.
     # Caution: this is used by the hub to indicate a communication error with the device.
     # TODO - Another option is to create another entity, with the old one set to be not enabled by default.
-    FAULTMSG = SensorEntry_NoSet(key="faultmsg", name="Inverter error Message", icon="mdi:message-alert-outline", set_sensor_value=faultmsg_data_updated)
+    FAULTMSG = BaseSensorEntry(key="faultmsg", name="Inverter error Message", icon="mdi:message-alert-outline", set_sensor_value=faultmsg_data_updated)
 
     PV_P = PowerEntry(key="pv_p", name="PV Input Power", icon="mdi:solar-power", set_sensor_value=pv_p_data_updated)
     GEN_RLY = GeneratorRelayEntry(key="gen_rly", name="Generator Relay")

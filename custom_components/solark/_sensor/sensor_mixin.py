@@ -1,12 +1,12 @@
 """Shared dynamic value and icon lookup for Sol-Ark sensor entries."""
 
-from typing import Any, Generic
+from typing import Any
 
-from .._entity_description.register_value_types import TSensorValue
+from .._entity_description.register_value_types import SensorValueType
 from .sensor_entity_description import SolArkSensorEntityDescription
 
 
-class SensorMixin(Generic[TSensorValue]):
+class SensorMixin[TSensorValue: SensorValueType]:
     """Mixin for sensor entities."""
 
     ENTITY_DESCRIPTION_CLS = SolArkSensorEntityDescription
