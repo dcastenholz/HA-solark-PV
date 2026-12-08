@@ -13,6 +13,7 @@ from .config.config_schema import (
     CONF_OPTION_ENABLE_REGISTER_WRITES,
     CONF_OPTION_READ_TIME_OF_USE_REGISTERS,
 )
+from .coordinator.coordinator import SolArkCoordinator
 from .data import SolArkData
 from .helpers.base_entry_list import BaseEntryList
 from .sensor import add_sensor_entities
@@ -106,12 +107,13 @@ class SolArkTimeOfUseEnabledSwitch(SolArkOptionSwitch):
         """Refresh Time of Use registers when enabled."""
 
         runtime_data = self.runtime_data
+        coordinator: SolArkCoordinator = runtime_data.coordinator
 
         self.sync_entities(enabled)
 
         if enabled:
             # TODO - This call needs to be replaced with one that will also call the post processing of the data to create the Time of Use sensors.
-            await runtime_data.coordinator.async_refresh_time_of_use_registers()
+            await coordinator.async_refresh_time_of_use_registers()
 
             # Add in-memory sensor entities for the Time of Use sensors.
             add_sensor_entities(

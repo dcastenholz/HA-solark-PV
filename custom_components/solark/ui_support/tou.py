@@ -1,6 +1,8 @@
 """Time of Use support classes."""
 
-from homeassistant.core import HomeAssistant
+from copy import deepcopy
+from dataclasses import asdict, dataclass, field
+from typing import Literal
 
 from ..data import SolArkData
 from ..entry_map.register_entry import BatteryVoltageEntry, PowerEntry, SOCEntry, TimeOfUse_ChargeSellEntry, TimeOfUse_TimeEntry
@@ -8,118 +10,216 @@ from ..entry_map.sensor_entry import TimeOfUse_EnabledEntry
 from ..maps.solark_register_map import SolArkRegisterMap
 from ..maps.solark_sensor_map import BatteryMeasurementModeEntry, SolArkSensorMap
 
+# ---------------------------------------------------------------------------
+# Data structures
+# ---------------------------------------------------------------------------
 
+
+@dataclass(slots=True)
 class TimeOfUsePeriod:
-    """A single Time of Use period."""
+    """Register definitions for a single Time of Use period."""
 
-    # enabled: TimeOfUse_EnabledEntry
+    period: int
     time: TimeOfUse_TimeEntry
     power: PowerEntry
     voltage: BatteryVoltageEntry
     soc: SOCEntry
     charge_sell: TimeOfUse_ChargeSellEntry
 
-    def __init__(
-        self,
-        period: int,
-        time: TimeOfUse_TimeEntry,
-        power: PowerEntry,
-        voltage: BatteryVoltageEntry,
-        soc: SOCEntry,
-        charge_sell: TimeOfUse_ChargeSellEntry,
-    ):
-        """Initialize a Time of Use period."""
 
-        self.period = period
-        self.time = time
-        self.power = power
-        self.voltage = voltage
-        self.soc = soc
-        self.charge_sell = charge_sell
+@dataclass(slots=True)
+class TimeOfUsePeriodValues:
+    """Values for a single Time of Use period."""
+
+    time: int | None = None
+    power: int | float | None = None
+    voltage: float | None = None
+    soc: float | None = None
+    charge_sell: int | None = None
+
+
+@dataclass(slots=True)
+class TimeOfUseValues:
+    """A complete set of Time of Use configuration values."""
+
+    enabled: bool | None = None
+    battery_measurement_mode: int | None = None
+    periods: list[TimeOfUsePeriodValues] = field(default_factory=lambda: [TimeOfUsePeriodValues() for _ in range(6)])
+
+
+# ---------------------------------------------------------------------------
+# Time of Use configuration
+# ---------------------------------------------------------------------------
 
 
 class TimeOfUse:
-    """The entire Time of Use data set."""
+    """Manage current and draft Time of Use configuration."""
 
-    _runtime_data: SolArkData
+    def __init__(self, runtime_data: SolArkData) -> None:
+        """Initialize the Time of Use configuration."""
 
-    enabled: TimeOfUse_EnabledEntry
-    battery_measurement_mode: BatteryMeasurementModeEntry
+        self._runtime_data = runtime_data
 
-    current: list[TimeOfUsePeriod]
-    draft: list[TimeOfUsePeriod]
+        # Register definitions
+        self.enabled: TimeOfUse_EnabledEntry = SolArkSensorMap.TIMEOFUSE_ENABLED
+        self.battery_measurement_mode: BatteryMeasurementModeEntry = SolArkSensorMap.BATT_MEASURE_MODE
 
-    period_1_current: TimeOfUsePeriod
-    period_2_current: TimeOfUsePeriod
-    period_3_current: TimeOfUsePeriod
-    period_4_current: TimeOfUsePeriod
-    period_5_current: TimeOfUsePeriod
-    period_6_current: TimeOfUsePeriod
+        self.registers: list[TimeOfUsePeriod] = [
+            TimeOfUsePeriod(
+                period=1,
+                time=SolArkRegisterMap.TIMEOFUSE_1_TIME,
+                power=SolArkRegisterMap.TIMEOFUSE_1_POWER,
+                voltage=SolArkRegisterMap.TIMEOFUSE_1_VOLTAGE,
+                soc=SolArkRegisterMap.TIMEOFUSE_1_SOC,
+                charge_sell=SolArkRegisterMap.TIMEOFUSE_1_CHARGE_SELL,
+            ),
+            TimeOfUsePeriod(
+                period=2,
+                time=SolArkRegisterMap.TIMEOFUSE_2_TIME,
+                power=SolArkRegisterMap.TIMEOFUSE_2_POWER,
+                voltage=SolArkRegisterMap.TIMEOFUSE_2_VOLTAGE,
+                soc=SolArkRegisterMap.TIMEOFUSE_2_SOC,
+                charge_sell=SolArkRegisterMap.TIMEOFUSE_2_CHARGE_SELL,
+            ),
+            TimeOfUsePeriod(
+                period=3,
+                time=SolArkRegisterMap.TIMEOFUSE_3_TIME,
+                power=SolArkRegisterMap.TIMEOFUSE_3_POWER,
+                voltage=SolArkRegisterMap.TIMEOFUSE_3_VOLTAGE,
+                soc=SolArkRegisterMap.TIMEOFUSE_3_SOC,
+                charge_sell=SolArkRegisterMap.TIMEOFUSE_3_CHARGE_SELL,
+            ),
+            TimeOfUsePeriod(
+                period=4,
+                time=SolArkRegisterMap.TIMEOFUSE_4_TIME,
+                power=SolArkRegisterMap.TIMEOFUSE_4_POWER,
+                voltage=SolArkRegisterMap.TIMEOFUSE_4_VOLTAGE,
+                soc=SolArkRegisterMap.TIMEOFUSE_4_SOC,
+                charge_sell=SolArkRegisterMap.TIMEOFUSE_4_CHARGE_SELL,
+            ),
+            TimeOfUsePeriod(
+                period=5,
+                time=SolArkRegisterMap.TIMEOFUSE_5_TIME,
+                power=SolArkRegisterMap.TIMEOFUSE_5_POWER,
+                voltage=SolArkRegisterMap.TIMEOFUSE_5_VOLTAGE,
+                soc=SolArkRegisterMap.TIMEOFUSE_5_SOC,
+                charge_sell=SolArkRegisterMap.TIMEOFUSE_5_CHARGE_SELL,
+            ),
+            TimeOfUsePeriod(
+                period=6,
+                time=SolArkRegisterMap.TIMEOFUSE_6_TIME,
+                power=SolArkRegisterMap.TIMEOFUSE_6_POWER,
+                voltage=SolArkRegisterMap.TIMEOFUSE_6_VOLTAGE,
+                soc=SolArkRegisterMap.TIMEOFUSE_6_SOC,
+                charge_sell=SolArkRegisterMap.TIMEOFUSE_6_CHARGE_SELL,
+            ),
+        ]
 
-    period_1_draft: TimeOfUsePeriod
-    period_2_draft: TimeOfUsePeriod
-    period_3_draft: TimeOfUsePeriod
-    period_4_draft: TimeOfUsePeriod
-    period_5_draft: TimeOfUsePeriod
-    period_6_draft: TimeOfUsePeriod
+        # Current inverter configuration and editable draft
+        self.current = TimeOfUseValues()
+        self.draft = deepcopy(self.current)
 
-    def __init__(self, hass: HomeAssistant):
-        """Initialize the Time of Use data set."""
+        self.is_saving = False
 
-        self.enabled = SolArkSensorMap.TIMEOFUSE_ENABLED
-        self.battery_measurement_mode = SolArkSensorMap.BATT_MEASURE_MODE
+    # -----------------------------------------------------------------------
+    # State properties
+    # -----------------------------------------------------------------------
 
-        self.current: list[TimeOfUsePeriod]
-        self.draft: list[TimeOfUsePeriod]
+    @property
+    def is_dirty(self) -> bool:
+        """Return whether the draft differs from the current configuration."""
+        return self.draft != self.current
 
-        self.period_1_current = TimeOfUsePeriod(
-            1,
-            SolArkRegisterMap.TIMEOFUSE_1_TIME,
-            SolArkRegisterMap.TIMEOFUSE_1_POWER,
-            SolArkRegisterMap.TIMEOFUSE_1_VOLTAGE,
-            SolArkRegisterMap.TIMEOFUSE_1_SOC,
-            SolArkRegisterMap.TIMEOFUSE_1_CHARGE_SELL,
+    # -----------------------------------------------------------------------
+    # Draft management
+    # -----------------------------------------------------------------------
+
+    def update_draft(
+        self,
+        period: int,
+        field_name: Literal[
+            "time",
+            "power",
+            "voltage",
+            "soc",
+            "charge_sell",
+        ],
+        value: float | None,
+    ) -> None:
+        """Update a value in the draft configuration."""
+
+        if not 1 <= period <= 6:
+            raise ValueError(f"Invalid TOU period: {period}")
+
+        setattr(
+            self.draft.periods[period - 1],
+            field_name,
+            value,
         )
-        self.period_2_current = TimeOfUsePeriod(
-            2,
-            SolArkRegisterMap.TIMEOFUSE_2_TIME,
-            SolArkRegisterMap.TIMEOFUSE_2_POWER,
-            SolArkRegisterMap.TIMEOFUSE_2_VOLTAGE,
-            SolArkRegisterMap.TIMEOFUSE_2_SOC,
-            SolArkRegisterMap.TIMEOFUSE_2_CHARGE_SELL,
-        )
-        self.period_3_current = TimeOfUsePeriod(
-            3,
-            SolArkRegisterMap.TIMEOFUSE_3_TIME,
-            SolArkRegisterMap.TIMEOFUSE_3_POWER,
-            SolArkRegisterMap.TIMEOFUSE_3_VOLTAGE,
-            SolArkRegisterMap.TIMEOFUSE_3_SOC,
-            SolArkRegisterMap.TIMEOFUSE_3_CHARGE_SELL,
-        )
-        self.period_4_current = TimeOfUsePeriod(
-            4,
-            SolArkRegisterMap.TIMEOFUSE_4_TIME,
-            SolArkRegisterMap.TIMEOFUSE_4_POWER,
-            SolArkRegisterMap.TIMEOFUSE_4_VOLTAGE,
-            SolArkRegisterMap.TIMEOFUSE_4_SOC,
-            SolArkRegisterMap.TIMEOFUSE_4_CHARGE_SELL,
-        )
-        self.period_5_current = TimeOfUsePeriod(
-            5,
-            SolArkRegisterMap.TIMEOFUSE_5_TIME,
-            SolArkRegisterMap.TIMEOFUSE_5_POWER,
-            SolArkRegisterMap.TIMEOFUSE_5_VOLTAGE,
-            SolArkRegisterMap.TIMEOFUSE_5_SOC,
-            SolArkRegisterMap.TIMEOFUSE_5_CHARGE_SELL,
-        )
-        self.period_6_current = TimeOfUsePeriod(
-            6,
-            SolArkRegisterMap.TIMEOFUSE_6_TIME,
-            SolArkRegisterMap.TIMEOFUSE_6_POWER,
-            SolArkRegisterMap.TIMEOFUSE_6_VOLTAGE,
-            SolArkRegisterMap.TIMEOFUSE_6_SOC,
-            SolArkRegisterMap.TIMEOFUSE_6_CHARGE_SELL,
+
+    def update_draft_setting(
+        self,
+        field_name: Literal[
+            "enabled",
+            "battery_measurement_mode",
+        ],
+        value: bool | int | None,
+    ) -> None:
+        """Update a top-level draft setting."""
+
+        setattr(self.draft, field_name, value)
+
+    def reset_draft(self) -> None:
+        """Discard draft changes and restore current values."""
+        self.draft = deepcopy(self.current)
+
+    # -----------------------------------------------------------------------
+    # Current configuration management
+    # -----------------------------------------------------------------------
+
+    def set_current(self, values: TimeOfUseValues) -> None:
+        """Update current values after reading the inverter."""
+
+        if len(values.periods) != 6:
+            raise ValueError("Time of Use configuration must contain six periods")
+
+        self.current = deepcopy(values)
+        self.reset_draft()
+
+    def mark_saved(self, values: TimeOfUseValues) -> None:
+        """Update current values after a successful save and verification."""
+        self.set_current(values)
+
+    def refresh_current_from_registers(self) -> None:
+        """Update current TOU values from the register and sensor maps."""
+
+        values = TimeOfUseValues(
+            enabled=self.enabled.sensor_value,
+            battery_measurement_mode=self.battery_measurement_mode.sensor_value,
+            periods=[
+                TimeOfUsePeriodValues(
+                    time=period.time.sensor_value,
+                    power=period.power.sensor_value,
+                    voltage=period.voltage.sensor_value,
+                    soc=period.soc.sensor_value,
+                    charge_sell=period.charge_sell.sensor_value,
+                )
+                for period in self.registers
+            ],
         )
 
-        self._runtime_data = hass.runtime_data
-        self._client = self._runtime_data.modbus_client
+        self.set_current(values)
+
+    # -----------------------------------------------------------------------
+    # Frontend serialization
+    # -----------------------------------------------------------------------
+
+    def to_dict(self) -> dict:
+        """Return the Time of Use configuration for the frontend."""
+
+        return {
+            "current": asdict(self.current),
+            "draft": asdict(self.draft),
+            "is_dirty": self.is_dirty,
+            "is_saving": self.is_saving,
+        }

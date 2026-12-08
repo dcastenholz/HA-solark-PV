@@ -122,11 +122,20 @@ export class SolarkPanel extends LitElement {
   private _handleOptionsUpdated(event: CustomEvent<OptionsData>) {
     if (this._entry) {
       this._entry = { ...this._entry, options: event.detail };
+
+      if (
+        !event.detail.read_time_of_use_registers &&
+        this._view === "tou"
+      ) {
+        this._view = "overview";
+      }
     }
   }
 
-
   render() {
+    const showTou =
+      this._entry?.options.read_time_of_use_registers === true;
+
     return html`
       <nav aria-label="Sol-Ark panel">
         <button
@@ -143,12 +152,16 @@ export class SolarkPanel extends LitElement {
           Options
         </button>
 
-        <button
-          aria-current=${this._view === "tou" ? "page" : nothing}
-          @click=${() => (this._view = "tou")}
-        >
-          Time of Use
-        </button>
+        ${showTou
+        ? html`
+              <button
+                aria-current=${this._view === "tou" ? "page" : nothing}
+                @click=${() => (this._view = "tou")}
+              >
+                Time of Use
+              </button>
+            `
+        : nothing}
       </nav>
 
       ${this._view === "overview"
@@ -176,12 +189,15 @@ export class SolarkPanel extends LitElement {
                 this._handleOptionsUpdated(event)}
                 ></solark-options>
               `
-            : html`
-                <solark-tou
-                  .hass=${this.hass}
-                  .configEntryId=${this._entry.entry_id}
-                ></solark-tou>
-              `
+            : this._view === "tou" && showTou
+              ? html`
+              <solark-tou
+                .hass=${this.hass}
+                .configEntryId=${this._entry.entry_id}
+              ></solark-tou>
+            `
+              : nothing
+
           : html`
               <div class="banner">
                 ${this._entryError ?? "Loading Sol-Ark settings…"}
