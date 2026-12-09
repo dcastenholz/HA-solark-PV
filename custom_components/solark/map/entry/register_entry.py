@@ -1,25 +1,26 @@
 """Register map entries for modbus register-backed sensors."""
 
 from abc import ABC
-from enum import Enum
 import logging
 from typing import TYPE_CHECKING, Self, TypedDict, Unpack
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import EntityCategory
 
-from .._sensor.sensor_class import SensorClass
-from .._sensor.sensor_entity_description import NativeUnit, SolArkSensorEntityDescription
-from .._sensor.sensor_mixin import SensorMixin
-from ..entry_map.base_entry import BaseEntryOptional, BaseRegisterEntry
+from ..._entity_description.register_value_types import DataType, NumericRegisterValueType, SensorValueType
+from ..._sensor.sensor_class import SensorClass
+from ..._sensor.sensor_entity_description import NativeUnit, SolArkSensorEntityDescription
+from ..._sensor.sensor_mixin import SensorMixin
+from .base_entry import BaseMapEntryOptionalArgs
+from .base_register_map_entry import BaseRegisterMapEntry
 
 if TYPE_CHECKING:
-    from ..data import SolArkData
+    from ...data import SolArkData
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class RegisterEntryOptional(BaseEntryOptional, TypedDict, total=False):
+class RegisterEntryOptional(BaseMapEntryOptionalArgs, TypedDict, total=False):
     """Optional keyword arguments for register-backed map entries."""
 
     device_class: SensorDeviceClass
@@ -35,26 +36,15 @@ class RegisterEntryOptional(BaseEntryOptional, TypedDict, total=False):
 # ----------------------------------
 # Register Entry
 # ----------------------------------
-class BaseRegisterSensorEntry[TSensorValue](BaseRegisterEntry[SolArkSensorEntityDescription, TSensorValue], SensorMixin[TSensorValue], ABC):
+class BaseRegisterSensorEntry[TSensorValue: SensorValueType](
+    BaseRegisterMapEntry[SolArkSensorEntityDescription, TSensorValue], SensorMixin[TSensorValue], ABC
+):
     """Base class for registry based sensors."""
 
 
-# ----------------------------------
-# Data Type Enum
-# ----------------------------------
-# TODO - Unused strings??? convert to auto()
-class DataType(Enum):
-    """Supported Numeric register data types."""
-
-    INT16 = "int16"
-    UINT16 = "uint16"
-    INT32 = "int32"
-    UINT32 = "uint32"
-    INT64 = "int64"
-    UINT64 = "uint64"
-
-
-class RegisterNumericEntry[TSensorValue](BaseRegisterSensorEntry[TSensorValue], ABC):
+class RegisterNumericEntry[TSensorValue: NumericRegisterValueType](
+    BaseRegisterMapEntry[SolArkSensorEntityDescription, TSensorValue], SensorMixin[TSensorValue], ABC
+):
     """Base class for all numeric value registrer based sensors."""
 
     data_type: DataType
@@ -196,7 +186,7 @@ class GridRelayEntry(RegisterIntEntry):
 # ----------------------------
 # String
 # ----------------------------
-class StringEntry(BaseRegisterSensorEntry[str]):
+class StringEntry(BaseRegisterMapEntry[SolArkSensorEntityDescription, str], SensorMixin[str]):
     """Class for all modbus string register backed string sensors.
 
     Adds:
@@ -240,7 +230,7 @@ class SerialNumberEntry(StringEntry):
 
         # TODO - This must be moved to a location where it will only be run if the register is read
         # just prior to it running.  _post_process is a sledgehammer
-        from ..helpers.device_info import SolArkDeviceInfo
+        from ...helpers.device_info import SolArkDeviceInfo
 
         SolArkDeviceInfo.handle_serial_number_change(runtime_data, str(self.sensor_value))
 
@@ -502,7 +492,7 @@ class TimeOfUse_ChargeSellEntry(RegisterBitFieldEntry):
     }
 
     @property
-    def data_value(self) -> int:
+    def data_value(self) -> int | None:
         bit0 = self.get_bit(0)
         bit1 = self.get_bit(1)
         return None if bit0 is None or bit1 is None else int(bit0) | (int(bit1) << 1)

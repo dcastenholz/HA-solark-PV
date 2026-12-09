@@ -8,8 +8,9 @@ from typing import TYPE_CHECKING
 from homeassistant.util import dt as dt_util
 
 from .._sensor.sensor_class import SensorClass
-from ..entry_map.binary_sensor_entry import BinaryProblemEntry
-from ..entry_map.sensor_entry import (
+from ..helpers.fault_info import translate_fault_code_to_messages
+from ..map.entry.binary_sensor_entry import BinaryProblemEntry
+from ..map.entry.sensor_entry import (
     BaseSensorEntry,
     BatteryMeasurementModeEntry,
     ConfigInfoEntry,
@@ -19,8 +20,7 @@ from ..entry_map.sensor_entry import (
     PowerEntry,
     TimeOfUse_EnabledEntry,
 )
-from ..entry_map.sensor_map import SensorMap
-from ..helpers.fault_info import translate_fault_code_to_messages
+from ..map.sensor_map import SensorMap
 from ..maps.solark_register_map import SolArkRegisterMap
 
 if TYPE_CHECKING:

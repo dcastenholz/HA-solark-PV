@@ -16,13 +16,14 @@ import threading
 
 from pymodbus.exceptions import ConnectionException, ModbusException, ModbusIOException
 
+from .._entity_description.register_value_types import DataType
 from ..config.config_connection_type import ConnectionType
 from ..const import MODBUS_MAX_READ_REGISTER_COUNT
-from ..entry_map.base_entry import BaseRegisterEntry
-from ..entry_map.binary_sensor_entry import RegisterBoolEntry
-from ..entry_map.register_collection import RegisterCollection
-from ..entry_map.register_entry import DataType, RegisterNumericEntry, StringEntry
-from ..entry_map.register_range import RegisterRange
+from ..map.entry.base_register_map_entry import BaseRegisterMapEntry
+from ..map.entry.binary_sensor_entry import RegisterBoolEntry
+from ..map.entry.register_entry import RegisterNumericEntry, StringEntry
+from ..map.register_collection import RegisterCollection
+from ..map.register_range import RegisterRange
 from ..maps.solark_register_map import SolArkRegisterMap
 from .binary_payload_decoder import BinaryPayloadDecoder
 from .modbus_config import ModbusConfig
@@ -148,7 +149,7 @@ class SolArkModbusClient:
 
     #     return {entry.key: entry.sensor_value}
 
-    def read_register_collection(self, register_collection: RegisterCollection, enabled_entries: list[BaseRegisterEntry]) -> bool:
+    def read_register_collection(self, register_collection: RegisterCollection, enabled_entries: list[BaseRegisterMapEntry]) -> bool:
         """Read the real-time data from the inverter and store the results in the register map."""
 
         for register_range in register_collection.get_read_ranges(self.max_registers_per_read, enabled_entries):
@@ -235,7 +236,7 @@ class SolArkModbusClient:
     #             )
     #             self._register_map.set_error()
 
-    def _decode_register_map_entries(self, decoder: BinaryPayloadDecoder, entries: Iterator[BaseRegisterEntry]) -> None:
+    def _decode_register_map_entries(self, decoder: BinaryPayloadDecoder, entries: Iterator[BaseRegisterMapEntry]) -> None:
         """Decode the Modbus response registers and update the register map entries with the decoded values."""
         next_address: int | None = None
         current_address: int | None = None

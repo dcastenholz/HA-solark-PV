@@ -9,11 +9,11 @@ from homeassistant.const import EntityCategory
 from homeassistant.helpers.entity import EntityDescription
 
 from .._entity_description.register_value_types import SensorValue
-from .base_entry import BaseEntry
+from .entry.base_entry import BaseMapEntry
 
 _LOGGER = logging.getLogger(__name__)
 
-TEntry = TypeVar("TEntry", bound=BaseEntry)
+TEntry = TypeVar("TEntry", bound=BaseMapEntry)
 TFilter = TypeVar("TFilter", bound=EntityDescription)
 
 if TYPE_CHECKING:
@@ -53,9 +53,9 @@ class BaseMap[TEntry](ABC):
 
         cls._class_entries = cls._collect_entries(cls.__mro__, entry_type)
 
-    def _validate_entry(self, entry: BaseEntry) -> None:
+    def _validate_entry(self, entry: BaseMapEntry) -> None:
         for cls in reversed(type(entry).mro()):
-            if cls is BaseEntry:
+            if cls is BaseMapEntry:
                 continue
 
             if "_validate" not in cls.__dict__:

@@ -3,15 +3,15 @@
 from dataclasses import dataclass
 
 # from ..maps.solark_register_map import SolArkRegisterMap
-from .base_entry import BaseRegisterEntry
+from .entry.base_register_map_entry import BaseRegisterMapEntry
 
 
 @dataclass(frozen=True)
 class RegisterRange:
     """Define a range of Modbus registers."""
 
-    start: BaseRegisterEntry
-    finish: BaseRegisterEntry | None = None
+    start: BaseRegisterMapEntry
+    finish: BaseRegisterMapEntry | None = None
 
     def __post_init__(self) -> None:
         """Default the finish entry to the start entry."""

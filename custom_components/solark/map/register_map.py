@@ -3,14 +3,14 @@
 from abc import ABC
 from collections.abc import Iterator
 
-from ..entry_map.base_entry import BaseRegisterEntry
-from ..entry_map.base_map import BaseMap
+from ..map.base_map import BaseMap
+from ..map.entry.base_register_map_entry import BaseRegisterMapEntry
 
 
-class RegisterMap(BaseMap[BaseRegisterEntry], ABC):
+class RegisterMap(BaseMap[BaseRegisterMapEntry], ABC):
     """Register map may contain only entries that are, or are a subclass of, RegisterEntry."""
 
-    _entry_type = BaseRegisterEntry
+    _entry_type = BaseRegisterMapEntry
 
     # ---------- sorting ----------
     def _sort(self):
@@ -45,12 +45,12 @@ class RegisterMap(BaseMap[BaseRegisterEntry], ABC):
         self.set_error(False)
 
     # TODO - Delete if unused.
-    def get_entry_by_address(self, address: int) -> BaseRegisterEntry | None:
+    def get_entry_by_address(self, address: int) -> BaseRegisterMapEntry | None:
         """Return the register entry starting at this address, if present."""
         return next((entry for entry in self._entries if entry.address == address), None)
 
     # TODO - Delete if unused.
-    def get_entry_by_key(self, key: str) -> BaseRegisterEntry | None:
+    def get_entry_by_key(self, key: str) -> BaseRegisterMapEntry | None:
         """Return the register entry with this entity key, if present."""
         return next((entry for entry in self._entries if entry.key == key), None)
 
@@ -63,7 +63,9 @@ class RegisterMap(BaseMap[BaseRegisterEntry], ABC):
     #     # for entry in entries:
     #     #     entry.register_value = None
 
-    def entries_register_read_in_range(self, start: BaseRegisterEntry, end: BaseRegisterEntry | None = None) -> Iterator[BaseRegisterEntry]:
+    def entries_register_read_in_range(
+        self, start: BaseRegisterMapEntry, end: BaseRegisterMapEntry | None = None
+    ) -> Iterator[BaseRegisterMapEntry]:
         """Yield registers from start to end (inclusive). If end is None, yield only start."""
 
         end = end or start
@@ -75,7 +77,7 @@ class RegisterMap(BaseMap[BaseRegisterEntry], ABC):
                 break
             yield entry
 
-    def entries_register_read_at_address_range(self, start_address: int, count: int) -> Iterator[BaseRegisterEntry]:
+    def entries_register_read_at_address_range(self, start_address: int, count: int) -> Iterator[BaseRegisterMapEntry]:
         """Yield entries fully contained within an address range."""
         end_address = start_address + count
 

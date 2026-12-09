@@ -16,8 +16,8 @@ from .const import ATTR_MANUFACTURER, DOMAIN, MODBUS_MAX_READ_REGISTER_COUNT
 from .coordinator.coordinator_data import CoordinatorData
 from .coordinator.coordinator_metrics import CoordinatorMetrics
 from .coordinator.coordinator_metrics_storage import MetricsStorage
-from .entry_map.base_map import BaseMap
 from .helpers.entity_registry_helper import EntityRegistryHelper
+from .map.base_map import BaseMap
 from .maps.solark_metrics_map import SolArkMetricsMap
 from .maps.solark_register_map import SolArkRegisterMap
 from .modbus.modbus_client import SolArkModbusClient
@@ -26,7 +26,7 @@ from .modbus.modbus_config import ModbusConfig
 if TYPE_CHECKING:
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-    from .coordinator import SolArkCoordinator
+    from .coordinator.coordinator import SolArkCoordinator
     from .maps.solark_sensor_map import SolArkSensorMap
     from .ui_support.tou import TimeOfUse
 

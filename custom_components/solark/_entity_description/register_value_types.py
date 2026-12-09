@@ -1,9 +1,7 @@
 """Register value type aliases for SolArk."""
 
 import datetime as dt
-from typing import Any, Protocol
-
-from homeassistant.helpers.entity import EntityDescription
+from enum import Enum, auto
 
 # Value types
 type NumericValue = int | float
@@ -17,20 +15,15 @@ type NumericRegisterValueType = int | float | str
 type MappedSensorValueType = int | str | bool
 
 
-class EntityDescriptionFactory[TEntityDescription: EntityDescription, EntryT: type[Any]](Protocol):
-    """Protocol for factories that create entity descriptions from entry options."""
+# ----------------------------------
+# Data Type Enum
+# ----------------------------------
+class DataType(Enum):
+    """Supported Numeric register data types."""
 
-    @classmethod
-    def from_kwargs(
-        cls,
-        *,
-        key: str,
-        name: str | None,
-        entry_class: EntryT,
-        opts: dict[str, Any],
-    ) -> TEntityDescription:
-        """Create an entity description from entry configuration."""
-        ...
-
-
-type EntityDescriptionFactoryType = type[EntityDescriptionFactory[EntityDescription, type[Any]]]
+    INT16 = auto()
+    UINT16 = auto()
+    INT32 = auto()
+    UINT32 = auto()
+    INT64 = auto()
+    UINT64 = auto()

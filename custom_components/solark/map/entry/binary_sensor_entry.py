@@ -7,27 +7,28 @@ from typing import TYPE_CHECKING, Any, Self, TypedDict, Unpack
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.const import EntityCategory
 
-from .._binary_sensor.binary_sensor_dynamic_value_set import BinarySensorDynamicValueSet
-from .._binary_sensor.binary_sensor_entity_description import SolArkBinarySensorEntityDescription
-from .._binary_sensor.binary_sensor_mixin import BinarySensorMixin
-from ..coordinator.coordinator_metrics import CoordinatorMetrics
-from .base_entry import BaseEntry, BaseEntryOptional, BaseRegisterEntry
+from ..._binary_sensor.binary_sensor_dynamic_value_set import BinarySensorDynamicValueSet
+from ..._binary_sensor.binary_sensor_entity_description import SolArkBinarySensorEntityDescription
+from ..._binary_sensor.binary_sensor_mixin import BinarySensorMixin
+from ...coordinator.coordinator_metrics import CoordinatorMetrics
+from .base_entry import BaseMapEntry, BaseMapEntryOptionalArgs
+from .base_register_map_entry import BaseRegisterMapEntry
 
 if TYPE_CHECKING:
-    from ..data import SolArkData
+    from ...data import SolArkData
 
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class BinarySensorEntryOptional(BaseEntryOptional, TypedDict, total=False):
+class BinarySensorEntryOptional(BaseMapEntryOptionalArgs, TypedDict, total=False):
     """Optional keyword arguments for binary sensor map entries."""
 
     device_class: BinarySensorDeviceClass
     binary_sensor_dynamic_values: BinarySensorDynamicValueSet
 
 
-class BaseBinarySensorEntry(BaseEntry[SolArkBinarySensorEntityDescription, bool], BinarySensorMixin):
+class BaseBinarySensorEntry(BaseMapEntry[SolArkBinarySensorEntityDescription, bool], BinarySensorMixin):
     """Base class for all binary sensor map entries."""
 
     ENTITY_CLASS: str = "SolArkBinarySensor"
@@ -37,7 +38,7 @@ class BaseBinarySensorEntry(BaseEntry[SolArkBinarySensorEntityDescription, bool]
         super().__init__(key, name, **kwargs)
 
 
-class RegisterBoolEntry(BaseRegisterEntry[SolArkBinarySensorEntityDescription, bool], BinarySensorMixin):
+class RegisterBoolEntry(BaseRegisterMapEntry[SolArkBinarySensorEntityDescription, bool], BinarySensorMixin):
     """Class for all modbus register backed boolean sensors."""
 
     @property

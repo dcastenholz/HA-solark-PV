@@ -4,8 +4,8 @@ from dataclasses import replace
 
 from homeassistant.helpers.entity import EntityDescription
 
-from ..entry_map.base_entry import BaseEntry
 from ..helpers.base_entry_list import BaseEntryList
+from ..map.entry.base_entry import BaseMapEntry
 
 
 class EntityDescriptionHelper:
@@ -17,7 +17,7 @@ class EntityDescriptionHelper:
         replace(entity_description, entity_registry_enabled_default=enabled)
 
     @staticmethod
-    def _set_entity_registry_enabled_default(entries: list[BaseEntry], enabled: bool) -> None:
+    def _set_entity_registry_enabled_default(entries: list[BaseMapEntry], enabled: bool) -> None:
         """Sets a list of entries to be enabled or disabled by default.
 
         This only affects the entries on first setup of the integration.

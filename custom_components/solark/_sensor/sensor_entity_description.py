@@ -19,7 +19,7 @@ from homeassistant.const import (
 from .._sensor.sensor_class import SensorClass
 
 if TYPE_CHECKING:
-    from ..entry_map.sensor_entry import BaseSensorEntry
+    from ..map.entry.sensor_entry import BaseSensorEntry
 
 
 # ----------------------------------
@@ -52,7 +52,7 @@ class SolArkSensorEntityDescription(SensorEntityDescription):
     exclude_from_recorder: bool = False
     # should_poll is ignored for coordinator sensors.
     should_poll: bool = True
-    entry_class: type["BaseSensorEntry"]
+    entry_class: type[BaseSensorEntry]
     name_prefix: str = ""
 
     @classmethod
@@ -60,9 +60,9 @@ class SolArkSensorEntityDescription(SensorEntityDescription):
         cls,
         key: str,
         name: str,
-        entry_class: type["BaseSensorEntry"],
+        entry_class: type[BaseSensorEntry],
         opts: dict[str, Any],
-    ) -> "SolArkSensorEntityDescription":
+    ) -> SolArkSensorEntityDescription:
         """Create a sensor entity description from entry options."""
 
         passthrough = {

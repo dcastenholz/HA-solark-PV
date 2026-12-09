@@ -2,12 +2,12 @@
 
 from abc import ABC
 
-from ..entry_map.base_entry import BaseEntry
-from ..entry_map.base_map import BaseMap
-from .sensor_entry import BaseSensorEntry
+from ..map.base_map import BaseMap
+from ..map.entry.base_entry import BaseMapEntry
+from .entry.sensor_entry import BaseSensorEntry
 
 
 class SensorMap(BaseMap[BaseSensorEntry], ABC):
     """Sensor map may contain entries of any type that is a subclass of BaseEntry."""
 
-    _entry_type = BaseEntry
+    _entry_type = BaseMapEntry

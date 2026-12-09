@@ -3,8 +3,8 @@
 from collections.abc import Iterable, Iterator
 
 from ..const import MIN_MAX_REGISTERS_PER_READ
+from ..map.entry.base_register_map_entry import BaseRegisterMapEntry
 from ..maps.solark_register_map import SolArkRegisterMap
-from .base_entry import BaseRegisterEntry
 from .register_range import RegisterRange
 
 
@@ -20,7 +20,7 @@ class RegisterCollection:
         # self._entries: list[BaseRegisterEntry] = list(entries or [])
         self._ranges: list[RegisterRange] = list(ranges or [])
 
-    def __iter__(self) -> Iterator[BaseRegisterEntry]:
+    def __iter__(self) -> Iterator[BaseRegisterMapEntry]:
         """Iterate over all individual register entries in the collection.
 
         Include explicitly added entries and all register entries from
@@ -56,7 +56,7 @@ class RegisterCollection:
         return tuple(self._ranges)
 
     @property
-    def as_list(self) -> list[BaseRegisterEntry]:
+    def as_list(self) -> list[BaseRegisterMapEntry]:
         """Return all individual entries, sorted by address."""
         return list(self)
 
@@ -141,7 +141,7 @@ class RegisterCollection:
     def get_read_ranges(
         self,
         max_registers: int,
-        enabled_entries: Iterable[BaseRegisterEntry],
+        enabled_entries: Iterable[BaseRegisterMapEntry],
     ) -> list[RegisterRange]:
         """Return the minimum number of Modbus read ranges for enabled entries.
 

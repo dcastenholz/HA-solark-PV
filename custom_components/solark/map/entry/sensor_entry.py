@@ -8,22 +8,22 @@ from typing import TYPE_CHECKING, Any, Self
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import EntityCategory
 
-from .._entity_description.register_value_types import SensorValueType
-from .._sensor.sensor_class import SensorClass
-from .._sensor.sensor_entity_description import NativeUnit, SolArkSensorEntityDescription
-from .._sensor.sensor_mixin import SensorMixin
-from ..coordinator.coordinator_metrics import CoordinatorMetrics
-from ..entry_map.base_entry import BaseEntry
+from ..._entity_description.register_value_types import SensorValueType
+from ..._sensor.sensor_class import SensorClass
+from ..._sensor.sensor_entity_description import NativeUnit, SolArkSensorEntityDescription
+from ..._sensor.sensor_mixin import SensorMixin
+from ...coordinator.coordinator_metrics import CoordinatorMetrics
+from .base_entry import BaseMapEntry
 
 if TYPE_CHECKING:
-    from ..data import SolArkData
+    from ...data import SolArkData
 
 
 _LOGGER = logging.getLogger(__name__)
 
 
 class BaseSensorEntry[TSensorValue: SensorValueType](
-    BaseEntry[SolArkSensorEntityDescription, TSensorValue], SensorMixin[TSensorValue], ABC
+    BaseMapEntry[SolArkSensorEntityDescription, TSensorValue], SensorMixin[TSensorValue], ABC
 ):
     """Base class for all sensors.
 

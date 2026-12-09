@@ -10,7 +10,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from ._binary_sensor.binary_sensor_dynamic_value_set import BinarySensorDynamicValueSet
 from ._binary_sensor.binary_sensor_entity_description import SolArkBinarySensorEntityDescription
 from .data import SolArkData
-from .entry_map.binary_sensor_entry import BaseBinarySensorEntry
+from .map.entry.binary_sensor_entry import BaseBinarySensorEntry
 
 _LOGGER = logging.getLogger(__name__)
 

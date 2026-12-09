@@ -1,14 +1,11 @@
 """Helpers for setting default enabled SolArk sensors."""
 
-from ..entry_map.base_entry import BaseEntry
-from ..entry_map.register_collection import RegisterCollection
-from ..entry_map.register_range import RegisterRange
+from ..map.entry.base_entry import BaseMapEntry
+from ..map.register_collection import RegisterCollection
+from ..map.register_range import RegisterRange
 from ..maps.solark_metrics_map import SolArkMetricsMap
 from ..maps.solark_register_map import SolArkRegisterMap
 from ..maps.solark_sensor_map import SolArkSensorMap
-
-# Set the shared register map entries for the RegisterCollection class.
-# RegisterCollection.set_register_map(value for value in vars(SolArkRegisterMap).values() if isinstance(value, BaseRegisterEntry))
 
 
 class BaseEntryList:
@@ -47,12 +44,12 @@ class BaseEntryList:
         ]
     )
 
-    ENABLED_BY_DEFAULT_CLASSIC_NON_REGISTERS: list[BaseEntry] = [
+    ENABLED_BY_DEFAULT_CLASSIC_NON_REGISTERS: list[BaseMapEntry] = [
         SolArkMetricsMap.UPDATE_SUCCESSFUL_COUNT,
         SolArkSensorMap.FAULTMSG,
     ]
 
-    METRICS_SENSORS: list[BaseEntry] = [
+    METRICS_SENSORS: list[BaseMapEntry] = [
         SolArkMetricsMap.UPDATE_ATTEMPT_COUNT,
         SolArkMetricsMap.UPDATE_SUCCESSFUL_COUNT,
         SolArkMetricsMap.UPDATE_FAILED_COUNT,
@@ -69,7 +66,7 @@ class BaseEntryList:
         SolArkMetricsMap.MIN_DATA_UPDATE_DURATION,
     ]
 
-    TIME_OF_USE_SENSORS: list[BaseEntry] = [
+    TIME_OF_USE_SENSORS: list[BaseMapEntry] = [
         SolArkSensorMap.TIMEOFUSE_ENABLED,
         SolArkSensorMap.TIMEOFUSE_ENABLED_MONDAY,
         SolArkSensorMap.TIMEOFUSE_ENABLED_TUESDAY,
@@ -86,7 +83,7 @@ class BaseEntryList:
         ]
     )
 
-    TIME_OF_USE_ALL_SENSORS: list[BaseEntry] = TIME_OF_USE_SENSORS + TIME_OF_USE_REGISTER_COLLECTION.as_list
+    TIME_OF_USE_ALL_SENSORS: list[BaseMapEntry] = TIME_OF_USE_SENSORS + TIME_OF_USE_REGISTER_COLLECTION.as_list
 
     # These ranges are set up to read up to 125 registers per read which is the Modbus max.
     # They may be further broken down into smaller ranges if the user sets a lower 'max registers per read' option.

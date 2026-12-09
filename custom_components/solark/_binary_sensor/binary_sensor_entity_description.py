@@ -8,7 +8,7 @@ from homeassistant.components.binary_sensor import BinarySensorEntityDescription
 from .binary_sensor_dynamic_value_set import BinarySensorDynamicValueSet
 
 if TYPE_CHECKING:
-    from ..entry_map.binary_sensor_entry import BaseBinarySensorEntry
+    from ..map.entry.binary_sensor_entry import BaseBinarySensorEntry
 
 
 # ----------------------------------
@@ -24,7 +24,7 @@ class SolArkBinarySensorEntityDescription(BinarySensorEntityDescription):
     exclude_from_recorder: bool = False
     # should_poll is ignored for coordinator sensors.
     should_poll: bool = True
-    entry_class: type["BaseBinarySensorEntry"]
+    entry_class: type[BaseBinarySensorEntry]
     name_prefix: str = ""
 
     binary_sensor_dynamic_values: BinarySensorDynamicValueSet | None = None
@@ -34,9 +34,9 @@ class SolArkBinarySensorEntityDescription(BinarySensorEntityDescription):
         cls,
         key: str,
         name: str,
-        entry_class: type["BaseBinarySensorEntry"],
+        entry_class: type[BaseBinarySensorEntry],
         opts: dict[str, Any],
-    ) -> "SolArkBinarySensorEntityDescription":
+    ) -> SolArkBinarySensorEntityDescription:
         """Create a binary sensor entity description from entry options."""
 
         passthrough = {

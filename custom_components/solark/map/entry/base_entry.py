@@ -1,6 +1,6 @@
-"""Base class for all SolArk entities."""
+"""Base class for all map entries."""
 
-from abc import ABC, abstractmethod
+from abc import ABC
 from collections.abc import Callable
 import logging
 from typing import TYPE_CHECKING, Any, Self, TypedDict, Unpack
@@ -8,16 +8,16 @@ from typing import TYPE_CHECKING, Any, Self, TypedDict, Unpack
 from homeassistant.const import EntityCategory
 from homeassistant.helpers.entity import EntityDescription
 
-from .._entity_description.entity_description_mixin import EntityDescriptionMixin
-from .._entity_description.register_value_types import NumericValue, SensorValueType
+from ..._entity_description.entity_description_mixin import EntityDescriptionMixin
+from ..._entity_description.register_value_types import NumericValue, SensorValueType
 
 if TYPE_CHECKING:
-    from ..data import SolArkData
+    from ...data import SolArkData
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class BaseEntryOptional(TypedDict, total=False):
+class BaseMapEntryOptionalArgs(TypedDict, total=False):
     """Optional keyword arguments shared by all map entries."""
 
     icon: str
@@ -30,7 +30,7 @@ class BaseEntryOptional(TypedDict, total=False):
     set_sensor_value: Callable[[Any, SolArkData], None]
 
 
-class BaseEntry[TEntityDescription: EntityDescription, TSensorValue: SensorValueType](
+class BaseMapEntry[TEntityDescription: EntityDescription, TSensorValue: SensorValueType](
     EntityDescriptionMixin[TEntityDescription, TSensorValue], ABC
 ):
     """Base class for all entries.
@@ -52,7 +52,7 @@ class BaseEntry[TEntityDescription: EntityDescription, TSensorValue: SensorValue
 
     set_sensor_value: Callable[[Self, SolArkData], None] | None
 
-    def __init__(self, key: str, name: str, **kwargs: Unpack[BaseEntryOptional]) -> None:
+    def __init__(self, key: str, name: str, **kwargs: Unpack[BaseMapEntryOptionalArgs]) -> None:
         """Initialize the map entry."""
         self.key = key
         self.name = name
@@ -128,11 +128,11 @@ class BaseEntry[TEntityDescription: EntityDescription, TSensorValue: SensorValue
             return self.sensor_value
         raise TypeError(f"Non-numeric register_value for {self._entity_description.key}: {self.sensor_value}")
 
-    def __add__(self, other: BaseEntry | NumericValue) -> NumericValue:
+    def __add__(self, other: BaseMapEntry | NumericValue) -> NumericValue:
         """Return the numeric sum of this entry and another value."""
         left = self._get_numeric()
 
-        if isinstance(other, BaseEntry):
+        if isinstance(other, BaseMapEntry):
             return left + other._get_numeric()
 
         if isinstance(other, (int, float)):
@@ -163,32 +163,3 @@ class BaseEntry[TEntityDescription: EntityDescription, TSensorValue: SensorValue
         high = (value >> 8) & 0xFF
         low = value & 0xFF
         return high, low
-
-
-class BaseRegisterEntry[TEntityDescription: EntityDescription, TSensorValue: SensorValueType](
-    BaseEntry[TEntityDescription, TSensorValue], ABC
-):
-    """Base register-based entry class."""
-
-    address: int
-    enabled: bool = False
-
-    def __init__(self, address: int, key: str, name: str, **kwargs) -> None:
-        """Initialize a register-backed entry."""
-        super().__init__(key, name, **kwargs)
-
-        self.address = address
-
-    def unique_id(self, config_name: str) -> str:
-        """Return a unique ID for this entry."""
-        return f"{config_name}_{self.key}"
-
-    @property
-    @abstractmethod
-    def register_length(self) -> int:
-        """Return the number of Modbus registers to read."""
-
-    def _validate(self):
-        # RegisterEntry must have non-negative address
-        if self.address < 0:
-            raise ValueError(f"RegisterEntry {self._entity_description.key}: address must be >= 0")

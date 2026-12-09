@@ -7,7 +7,8 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import _LOGGER, HomeAssistant
 from homeassistant.helpers.entity_registry import RegistryEntryDisabler, async_get
 
-from ..entry_map.base_entry import BaseEntry, BaseRegisterEntry
+from ..map.entry.base_entry import BaseMapEntry
+from ..map.entry.base_register_map_entry import BaseRegisterMapEntry
 from ..maps.solark_register_map import SolArkRegisterMap
 
 if TYPE_CHECKING:
@@ -15,7 +16,7 @@ if TYPE_CHECKING:
 
 
 class EntityRegistryHelper:
-    """Entity registery helper methods"""
+    """Entity registery helper methods."""
 
     runtime_data: SolArkData
     entry: ConfigEntry
@@ -27,7 +28,7 @@ class EntityRegistryHelper:
 
     @staticmethod
     # TODO - Fix this logic. enabled_register_entries does not currently filter anything out.
-    def enabled_register_entries(hass: HomeAssistant, config_entry: ConfigEntry) -> list[BaseRegisterEntry]:
+    def enabled_register_entries(hass: HomeAssistant, config_entry: ConfigEntry) -> list[BaseRegisterMapEntry]:
         """Build the runtime register entries for enabled entities."""
 
         return [entry for entry in SolArkRegisterMap.ALL_REGISTER_ENTRIES]
@@ -43,7 +44,7 @@ class EntityRegistryHelper:
 
         # return [entry for entry in SolArkRegisterMap.ALL_REGISTER_ENTRIES if entry.unique_id(config_entry.title) in enabled_unique_ids]
 
-    def set_or_clear_entities_enabled(self, register_collection: list[BaseEntry], enabled: bool) -> None:
+    def set_or_clear_entities_enabled(self, register_collection: list[BaseMapEntry], enabled: bool) -> None:
         """Enable or disable registered entities for this config entry."""
 
         _LOGGER.debug(

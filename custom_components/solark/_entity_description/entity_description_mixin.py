@@ -1,10 +1,10 @@
 """Shared entity description behavior for Sol-Ark map entries."""
 
-from typing import Any
+from typing import Any, Protocol
 
 from homeassistant.helpers.entity import EntityDescription
 
-from .register_value_types import EntityDescriptionFactory, SensorValueType
+from .register_value_types import SensorValueType
 
 
 class EntityDescriptionMixin[TEntityDescription: EntityDescription, TSensorValue: SensorValueType]:
@@ -38,3 +38,22 @@ class EntityDescriptionMixin[TEntityDescription: EntityDescription, TSensorValue
             entry_class=type(self),
             opts=self.opts,
         )
+
+
+class EntityDescriptionFactory[TEntityDescription: EntityDescription, EntryT: type[Any]](Protocol):
+    """Protocol for factories that create entity descriptions from entry options."""
+
+    @classmethod
+    def from_kwargs(
+        cls,
+        *,
+        key: str,
+        name: str | None,
+        entry_class: EntryT,
+        opts: dict[str, Any],
+    ) -> TEntityDescription:
+        """Create an entity description from entry configuration."""
+        ...
+
+
+type EntityDescriptionFactoryType = type[EntityDescriptionFactory[EntityDescription, type[Any]]]

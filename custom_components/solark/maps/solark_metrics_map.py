@@ -1,9 +1,9 @@
 """Metrics sensor map for SolArk."""
 
 from ..coordinator.coordinator_metrics import CoordinatorMetrics as CM
-from ..entry_map.binary_sensor_entry import MetricsSuccessFailureEntry
-from ..entry_map.sensor_entry import MetricsEntry
-from ..entry_map.sensor_map import SensorMap
+from ..map.entry.binary_sensor_entry import MetricsSuccessFailureEntry
+from ..map.entry.sensor_entry import MetricsEntry
+from ..map.sensor_map import SensorMap
 
 
 class SolArkMetricsMap(SensorMap):

@@ -3,8 +3,8 @@
 import logging
 
 from ..data import SolArkData
-from ..entry_map.register_map import RegisterMap
-from ..entry_map.sensor_map import SensorMap
+from ..map.register_map import RegisterMap
+from ..map.sensor_map import SensorMap
 
 _LOGGER = logging.getLogger(__name__)
 

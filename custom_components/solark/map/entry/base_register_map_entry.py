@@ -1,0 +1,40 @@
+"""Base class for all register read map entries."""
+
+from abc import ABC, abstractmethod
+import logging
+
+from homeassistant.helpers.entity import EntityDescription
+
+from ..._entity_description.register_value_types import SensorValueType
+from .base_entry import BaseMapEntry
+
+_LOGGER = logging.getLogger(__name__)
+
+
+class BaseRegisterMapEntry[TEntityDescription: EntityDescription, TSensorValue: SensorValueType](
+    BaseMapEntry[TEntityDescription, TSensorValue], ABC
+):
+    """Base register-based entry class."""
+
+    address: int
+    enabled: bool = False
+
+    def __init__(self, address: int, key: str, name: str, **kwargs) -> None:
+        """Initialize a register-backed entry."""
+        super().__init__(key, name, **kwargs)
+
+        self.address = address
+
+    def unique_id(self, config_name: str) -> str:
+        """Return a unique ID for this entry."""
+        return f"{config_name}_{self.key}"
+
+    @property
+    @abstractmethod
+    def register_length(self) -> int:
+        """Return the number of Modbus registers to read."""
+
+    def _validate(self):
+        # RegisterEntry must have non-negative address
+        if self.address < 0:
+            raise ValueError(f"RegisterEntry {self._entity_description.key}: address must be >= 0")
