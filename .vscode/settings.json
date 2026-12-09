@@ -9,5 +9,6 @@
   "[typescript]": {
     "editor.defaultFormatter": "vscode.typescript-language-features",
     "editor.formatOnSave": true
-  }
+  },
+  "python.analysis.languageServerMode": "full"
 }
