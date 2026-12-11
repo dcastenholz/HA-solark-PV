@@ -17,7 +17,7 @@ from .coordinator.coordinator_data import CoordinatorData
 from .coordinator.coordinator_metrics import CoordinatorMetrics
 from .coordinator.coordinator_metrics_storage import MetricsStorage
 from .helpers.entity_registry_helper import EntityRegistryHelper
-from .map.base_map import BaseMap
+from .map.map import Map
 from .maps.solark_metrics_map import SolArkMetricsMap
 from .maps.solark_register_map import SolArkRegisterMap
 from .modbus.modbus_client import SolArkModbusClient
@@ -51,7 +51,7 @@ class SolArkData:
     calculated_sensor_map: SolArkSensorMap
     metrics_map: SolArkMetricsMap
 
-    entry_maps: list[BaseMap]
+    entry_maps: list[Map]
 
     entity_registry_helper: EntityRegistryHelper
 

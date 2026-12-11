@@ -1,25 +1,27 @@
 """Base class for all register read map entries."""
 
 from abc import ABC, abstractmethod
-import logging
 
-from homeassistant.helpers.entity import EntityDescription
-
-from .base_map_entry import BaseMapEntry
+from ..._entity_description.sensor_entity_description import SolArkSensorEntityDescription
+from .map_entry import MapEntry
 from .map_entry_data_type import SensorValueType
 
-_LOGGER = logging.getLogger(__name__)
 
-
-class BaseRegisterMapEntry[TEntityDescription: EntityDescription, TSensorValue: SensorValueType](
-    BaseMapEntry[TEntityDescription, TSensorValue], ABC
-):
+class RegisterMapEntry[TSensorValue: SensorValueType](MapEntry[SolArkSensorEntityDescription, TSensorValue], ABC):
     """Base register-based entry class."""
+
+    ENTITY_DESCRIPTION_CLS = SolArkSensorEntityDescription
 
     address: int
     enabled: bool = False
 
-    def __init__(self, address: int, key: str, name: str, **kwargs) -> None:
+    def __init__(
+        self,
+        address: int,
+        key: str,
+        name: str,
+        **kwargs,
+    ) -> None:
         """Initialize a register-backed entry."""
         super().__init__(key, name, **kwargs)
 
@@ -34,7 +36,7 @@ class BaseRegisterMapEntry[TEntityDescription: EntityDescription, TSensorValue: 
     def register_length(self) -> int:
         """Return the number of Modbus registers to read."""
 
-    def _validate(self):
+    def _validate(self) -> None:
         # RegisterEntry must have non-negative address
         if self.address < 0:
             raise ValueError(f"RegisterEntry {self._entity_description.key}: address must be >= 0")

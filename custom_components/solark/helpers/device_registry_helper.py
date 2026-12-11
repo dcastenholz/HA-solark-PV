@@ -10,7 +10,7 @@ from ..data import SolArkData
 _LOGGER = logging.getLogger(__name__)
 
 
-class SolArkDeviceInfo:
+class DeviceRegistryHelper:
     """Helpers for updating the device registry entry."""
 
     @staticmethod
@@ -46,16 +46,16 @@ class SolArkDeviceInfo:
         # Save first to prevent duplicate scheduling if re-entered
         runtime_data.serial_number = serial_number
 
-        SolArkDeviceInfo._update_device(runtime_data, serial_number=serial_number)
+        DeviceRegistryHelper._update_device(runtime_data, serial_number=serial_number)
         _LOGGER.debug("Wrote Serial Number to device.")
 
     @staticmethod
     def set_serial_number(runtime_data: SolArkData, serial_number: str) -> None:
         """Force update serial number."""
         runtime_data.serial_number = serial_number
-        SolArkDeviceInfo._update_device(runtime_data, serial_number=serial_number)
+        DeviceRegistryHelper._update_device(runtime_data, serial_number=serial_number)
 
     @staticmethod
     def set_firmware_versions(runtime_data: SolArkData, firmware_versions: str) -> None:
         """Update firmware version."""
-        SolArkDeviceInfo._update_device(runtime_data, sw_version=firmware_versions)
+        DeviceRegistryHelper._update_device(runtime_data, sw_version=firmware_versions)

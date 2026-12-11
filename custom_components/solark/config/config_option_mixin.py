@@ -4,16 +4,16 @@ import logging
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EntityCategory
 from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.entity import EntityCategory
 
 from ..data import SolArkData
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class SolArkOptionEntityMixin:
-    """Mixin for logging Sol-Ark configuration option changes."""
+class ConfigOptionMixin:
+    """Mixin for logging SolArk configuration option changes."""
 
     _attr_entity_category = EntityCategory.CONFIG
     _attr_has_entity_name = True

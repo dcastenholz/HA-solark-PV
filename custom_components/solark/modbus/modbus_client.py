@@ -18,9 +18,9 @@ from pymodbus.exceptions import ConnectionException, ModbusException, ModbusIOEx
 
 from ..config.config_connection_type import ConnectionType
 from ..const import MODBUS_MAX_READ_REGISTER_COUNT
-from ..map.entry.base_register_map_entry import BaseRegisterMapEntry
 from ..map.entry.map_entry_data_type import DataType
 from ..map.entry.register_entry import RegisterNumericEntry, StringEntry
+from ..map.entry.register_map_entry import RegisterMapEntry
 from ..map.register_collection import RegisterCollection
 from ..map.register_range import RegisterRange
 from ..maps.solark_register_map import SolArkRegisterMap
@@ -148,7 +148,7 @@ class SolArkModbusClient:
 
     #     return {entry.key: entry.sensor_value}
 
-    def read_register_collection(self, register_collection: RegisterCollection, enabled_entries: list[BaseRegisterMapEntry]) -> bool:
+    def read_register_collection(self, register_collection: RegisterCollection, enabled_entries: list[RegisterMapEntry]) -> bool:
         """Read the real-time data from the inverter and store the results in the register map."""
 
         for register_range in register_collection.get_read_ranges(self.max_registers_per_read, enabled_entries):
@@ -235,7 +235,7 @@ class SolArkModbusClient:
     #             )
     #             self._register_map.set_error()
 
-    def _decode_register_map_entries(self, decoder: BinaryPayloadDecoder, entries: Iterator[BaseRegisterMapEntry]) -> None:
+    def _decode_register_map_entries(self, decoder: BinaryPayloadDecoder, entries: Iterator[RegisterMapEntry]) -> None:
         """Decode the Modbus response registers and update the register map entries with the decoded values."""
         next_address: int | None = None
         current_address: int | None = None

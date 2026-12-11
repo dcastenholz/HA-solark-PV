@@ -10,8 +10,8 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from ._entity_description.binary_sensor_entity_description import SolArkBinarySensorEntityDescription
 from .data import SolArkData
-from .map.entry.binary_sensor_entity_type import BinarySensorClass
-from .map.entry.binary_sensor_entry import BaseBinarySensorMapEntry
+from .map.entry.binary_sensor_class import BinarySensorClass
+from .map.entry.binary_sensor_map_entry import BinarySensorMapEntry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -71,7 +71,7 @@ class SolArkBinarySensor(BinarySensorEntity):
             self._attr_translation_key = self.binary_sensor_dynamic_values.value
 
     @property
-    def entry_class(self) -> type[BaseBinarySensorMapEntry]:
+    def entry_class(self) -> type[BinarySensorMapEntry]:
         """Return the map entry class that created this entity."""
         return self.entity_description.entry_class
 

@@ -1,4 +1,4 @@
-"""Class to create a sensor for viewing the current configuration properties"""
+"""Class to create a sensor for viewing the current configuration properties."""
 
 from typing import Any
 
@@ -11,11 +11,11 @@ from .config_schema import CONF_MAX_STALE_DATA_AGE_SECONDS
 
 
 class ConfigSensor:
-    """Class to create a sensor for viewing the current configuration properties"""
+    """Class to create a sensor for viewing the current configuration properties."""
 
     @staticmethod
     def get_data(entry: ConfigEntry) -> dict[str, Any]:
-        """Get a dictionary of the configuration proerty names and values"""
+        """Get a dictionary of the configuration proerty names and values."""
         config_data: ConfigData = ConfigData.from_storage_data(entry)
 
         data: dict[str, Any] = {

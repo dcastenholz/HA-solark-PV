@@ -1,6 +1,7 @@
 """Base class for all map entries."""
 
 from collections.abc import Callable
+import logging
 from typing import TYPE_CHECKING, Any, Protocol, Self, TypedDict, Unpack
 
 from homeassistant.const import EntityCategory
@@ -11,8 +12,10 @@ from .map_entry_data_type import NumericValue, SensorValueType
 if TYPE_CHECKING:
     from ...data import SolArkData
 
+_LOGGER = logging.getLogger(__name__)
 
-class BaseMapEntryOptionalArgs(TypedDict, total=False):
+
+class MapEntry_OptionalArgs(TypedDict, total=False):
     """Optional keyword arguments shared by all map entries."""
 
     icon: str
@@ -25,6 +28,7 @@ class BaseMapEntryOptionalArgs(TypedDict, total=False):
     set_sensor_value: Callable[[Any, SolArkData], None]
 
 
+# TODO - Combine with base map_entry class.
 class EntityDescriptionFactory[TEntityDescription: EntityDescription](Protocol):
     """Protocol for entity description factories."""
 
@@ -41,7 +45,7 @@ class EntityDescriptionFactory[TEntityDescription: EntityDescription](Protocol):
         ...
 
 
-class BaseMapEntry[
+class MapEntry[
     TEntityDescription: EntityDescription,
     TSensorValue: SensorValueType,
 ]:
@@ -53,6 +57,8 @@ class BaseMapEntry[
     }
 
     ENTITY_DESCRIPTION_CLS: type[EntityDescriptionFactory[TEntityDescription]]
+
+    DynamicIcon: dict[TSensorValue, str] | None = None
 
     _merged_defaults: dict[str, Any]
     _entity_description: TEntityDescription
@@ -68,7 +74,7 @@ class BaseMapEntry[
         self,
         key: str,
         name: str,
-        **kwargs: Unpack[BaseMapEntryOptionalArgs],
+        **kwargs: Unpack[MapEntry_OptionalArgs],
     ) -> None:
         """Initialize the map entry."""
         self.key = key
@@ -140,6 +146,32 @@ class BaseMapEntry[
         else:
             self.calc_sensor_value(runtime_data)
 
+    @classmethod
+    def _get_dynamic_entry(cls, lookup_map_key: TSensorValue | None) -> str | None:
+        """Return the dictionary entry for the given key."""
+        dynamic_icon = cls.DynamicIcon
+
+        if not dynamic_icon:
+            return None
+
+        if lookup_map_key is None:
+            _LOGGER.warning(
+                "Cannot look up dynamic icon for None in %s. Valid keys: %s",
+                cls.__name__,
+                list(dynamic_icon.keys()),
+            )
+            return None
+
+        try:
+            return dynamic_icon[lookup_map_key]
+        except KeyError:
+            raise ValueError(f"Value {lookup_map_key!r} not valid for DynamicIcon keys: {list(dynamic_icon.keys())}") from None
+
+    @classmethod
+    def dynamic_icon(cls, lookup_map_key: TSensorValue | None) -> str | None:
+        """Return a dynamic icon for the given value."""
+        return cls._get_dynamic_entry(lookup_map_key) or None
+
     # -----------------------------
     # Validation
     # -----------------------------
@@ -157,11 +189,11 @@ class BaseMapEntry[
 
         raise TypeError(f"Non-numeric register_value for {self._entity_description.key}: {self.sensor_value}")
 
-    def __add__(self, other: BaseMapEntry | NumericValue) -> NumericValue:
+    def __add__(self, other: MapEntry | NumericValue) -> NumericValue:
         """Return the numeric sum of this entry and another value."""
         left = self._get_numeric()
 
-        if isinstance(other, BaseMapEntry):
+        if isinstance(other, MapEntry):
             return left + other._get_numeric()
 
         if isinstance(other, (int, float)):

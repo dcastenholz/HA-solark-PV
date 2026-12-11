@@ -4,7 +4,6 @@ from typing import TypeVar
 
 from homeassistant.const import EntityCategory
 
-from ..map.entry.base_register_map_entry import BaseRegisterMapEntry
 from ..map.entry.map_entry_data_type import DataType
 from ..map.entry.register_entry import (
     BatteryCapacityEntry,
@@ -28,6 +27,7 @@ from ..map.entry.register_entry import (
     TimeOfUse_ChargeSellEntry,
     TimeOfUse_TimeEntry,
 )
+from ..map.entry.register_map_entry import RegisterMapEntry
 from ..map.register_map import RegisterMap
 
 T = TypeVar("T", bound="RegisterMap")  # T is the real subclass
@@ -191,4 +191,4 @@ class SolArkRegisterMap(RegisterMap):
     # TODO - Add 320-325
 
     # MUST be LAST
-    ALL_REGISTER_ENTRIES = tuple(value for value in vars().values() if isinstance(value, BaseRegisterMapEntry))
+    ALL_REGISTER_ENTRIES = tuple(value for value in vars().values() if isinstance(value, RegisterMapEntry))

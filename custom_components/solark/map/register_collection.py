@@ -3,8 +3,8 @@
 from collections.abc import Iterable, Iterator
 
 from ..const import MIN_MAX_REGISTERS_PER_READ
-from ..map.entry.base_register_map_entry import BaseRegisterMapEntry
 from ..maps.solark_register_map import SolArkRegisterMap
+from .entry.register_map_entry import RegisterMapEntry
 from .register_range import RegisterRange
 
 
@@ -13,14 +13,12 @@ class RegisterCollection:
 
     def __init__(
         self,
-        # entries: Iterable[BaseRegisterEntry] | None = None,
         ranges: Iterable[RegisterRange] | None = None,
     ) -> None:
         """Initialize the collection."""
-        # self._entries: list[BaseRegisterEntry] = list(entries or [])
         self._ranges: list[RegisterRange] = list(ranges or [])
 
-    def __iter__(self) -> Iterator[BaseRegisterMapEntry]:
+    def __iter__(self) -> Iterator[RegisterMapEntry]:
         """Iterate over all individual register entries in the collection.
 
         Include explicitly added entries and all register entries from
@@ -31,7 +29,6 @@ class RegisterCollection:
         entries = {
             entry.address: entry
             for entry in (
-                # *self._entries,
                 *(
                     entry
                     for register_range in self._ranges
@@ -45,18 +42,13 @@ class RegisterCollection:
         }
         return iter([entries[address] for address in sorted(entries)])
 
-    # @property
-    # def entries(self) -> tuple[BaseRegisterEntry, ...]:
-    #     """Return the register entries."""
-    #     return tuple(self._entries)
-
     @property
     def ranges(self) -> tuple[RegisterRange, ...]:
         """Return the explicit register ranges."""
         return tuple(self._ranges)
 
     @property
-    def as_list(self) -> list[BaseRegisterMapEntry]:
+    def as_list(self) -> list[RegisterMapEntry]:
         """Return all individual entries, sorted by address."""
         return list(self)
 
@@ -70,56 +62,19 @@ class RegisterCollection:
         """Return the total number of Modbus registers."""
         return sum(entry.register_length for entry in self.as_list)
 
-    # def add_entry(self, entry: BaseRegisterEntry) -> None:
-    #     """Add a register entry."""
-    #     if entry not in self._entries:
-    #         self._entries.append(entry)
-
-    # def add_entries(self, entries: Iterable[BaseRegisterEntry]) -> None:
-    #     """Add multiple register entries."""
-    #     for entry in entries:
-    #         self.add_entry(entry)
-
     def add_range(self, register_range: RegisterRange) -> None:
         """Add a register range."""
         if register_range not in self._ranges:
             self._ranges.append(register_range)
 
-    # def add(
-    #     self,
-    #     item: BaseRegisterEntry | RegisterRange | Iterable[BaseRegisterEntry],
-    # ) -> None:
-    #     """Add an entry, range, or collection of entries."""
-    #     if isinstance(item, BaseRegisterEntry):
-    #         self.add_entry(item)
-    #     elif isinstance(item, RegisterRange):
-    #         self.add_range(item)
-    #     else:
-    #         self.add_entries(item)
-
-    # def remove_entry(self, entry: BaseRegisterEntry) -> None:
-    #     """Remove a register entry."""
-    #     self._entries.remove(entry)
-
-    # def remove_entries(self, entries: Iterable[BaseRegisterEntry]) -> None:
-    #     """Remove multiple register entries."""
-    #     for entry in entries:
-    #         self.remove_entry(entry)
-
-    # def remove_range(self, register_range: RegisterRange) -> None:
-    #     """Remove a register range."""
-    #     self._ranges.remove(register_range)
-
     def clear(self) -> None:
         """Remove all entries and ranges."""
-        # self._entries.clear()
         self._ranges.clear()
 
     def __iter_read_ranges(self) -> Iterator[RegisterRange]:
         """Iterate over contiguous register ranges for Modbus reading."""
         ranges = [
             *self._ranges,
-            # *(RegisterRange(entry) for entry in self._entries),
         ]
 
         if not ranges:
@@ -141,7 +96,7 @@ class RegisterCollection:
     def get_read_ranges(
         self,
         max_registers: int,
-        enabled_entries: Iterable[BaseRegisterMapEntry],
+        enabled_entries: Iterable[RegisterMapEntry],
     ) -> list[RegisterRange]:
         """Return the minimum number of Modbus read ranges for enabled entries.
 

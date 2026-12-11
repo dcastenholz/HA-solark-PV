@@ -1,10 +1,10 @@
 """Connection type constants for SolArk."""
 
-from enum import Enum
+from enum import StrEnum
 
 
 # TODO - Unused strings??? convert to auto()
-class ConnectionType(str, Enum):
+class ConnectionType(StrEnum):
     """Supported SolArk connection types."""
 
     TCP = "tcp"

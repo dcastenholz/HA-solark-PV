@@ -17,11 +17,11 @@ from homeassistant.const import (
     UnitOfTemperature,
 )
 
-from .._sensor.sensor_class import SensorClass
-from .entity_description_mixin import SolArkEntityDescriptionMixin
+from ..map.entry.sensor_class import SensorClass
+from .entity_description_mixin import EntityDescriptionMixin
 
 if TYPE_CHECKING:
-    from ..map.entry.sensor_entry import BaseSensorEntry  # noqa: F401
+    from ..map.entry.sensor_map_entry import SensorMapEntry  # noqa: F401
 
 
 # ----------------------------------
@@ -45,14 +45,14 @@ class NativeUnit(Enum):
 # ----------------------------------
 @dataclass(kw_only=True, frozen=True)
 class SolArkSensorEntityDescription(
-    SolArkEntityDescriptionMixin["BaseSensorEntry"],
+    EntityDescriptionMixin["SensorMapEntry"],
     SensorEntityDescription,
 ):
     """SolArk-specific sensor description."""
 
     sensor_class: SensorClass = SensorClass.COORDINATOR
 
-    passthrough_options: ClassVar[frozenset[str]] = SolArkEntityDescriptionMixin.passthrough_options | {
+    passthrough_options: ClassVar[frozenset[str]] = EntityDescriptionMixin.passthrough_options | {
         "state_class",
     }
 

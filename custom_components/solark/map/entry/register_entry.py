@@ -7,12 +7,11 @@ from typing import TYPE_CHECKING, Self, TypedDict, Unpack
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import EntityCategory
 
-from ..._entity_description.sensor_entity_description import NativeUnit, SolArkSensorEntityDescription
-from ..._sensor.sensor_class import SensorClass
-from ..._sensor.sensor_mixin import SensorMixin
-from .base_map_entry import BaseMapEntryOptionalArgs
-from .base_register_map_entry import BaseRegisterMapEntry
+from ..._entity_description.sensor_entity_description import NativeUnit
+from .map_entry import MapEntry_OptionalArgs
 from .map_entry_data_type import DataType, NumericRegisterValueType
+from .register_map_entry import RegisterMapEntry
+from .sensor_class import SensorClass
 
 if TYPE_CHECKING:
     from ...data import SolArkData
@@ -20,7 +19,8 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 
-class RegisterEntryOptional(BaseMapEntryOptionalArgs, TypedDict, total=False):
+# TODO - Disperse these classes into 2 or 3 files.
+class RegisterEntryOptional(MapEntry_OptionalArgs, TypedDict, total=False):
     """Optional keyword arguments for register-backed map entries."""
 
     device_class: SensorDeviceClass
@@ -36,15 +36,18 @@ class RegisterEntryOptional(BaseMapEntryOptionalArgs, TypedDict, total=False):
 # ----------------------------------
 # Register Entry
 # ----------------------------------
-class RegisterNumericEntry[TSensorValue: NumericRegisterValueType](
-    BaseRegisterMapEntry[SolArkSensorEntityDescription, TSensorValue], SensorMixin[TSensorValue], ABC
-):
+class RegisterNumericEntry[TSensorValue: NumericRegisterValueType](RegisterMapEntry[TSensorValue], ABC):
     """Base class for all numeric value registrer based sensors."""
 
     data_type: DataType
 
     def __init__(
-        self, address: int, key: str, name: str, data_type: DataType = DataType.INT16, **kwargs: Unpack[RegisterEntryOptional]
+        self,
+        address: int,
+        key: str,
+        name: str,
+        data_type: DataType = DataType.INT16,
+        **kwargs: Unpack[RegisterEntryOptional],
     ) -> None:
         """Initialize a numeric register entry."""
         super().__init__(address, key, name, **kwargs)
@@ -181,7 +184,7 @@ class GridRelayEntry(RegisterIntEntry):
 # ----------------------------
 # String
 # ----------------------------
-class StringEntry(BaseRegisterMapEntry[SolArkSensorEntityDescription, str], SensorMixin[str]):
+class StringEntry(RegisterMapEntry[str]):
     """Class for all modbus string register backed string sensors.
 
     Adds:
@@ -192,7 +195,14 @@ class StringEntry(BaseRegisterMapEntry[SolArkSensorEntityDescription, str], Sens
     # TODO - Should we just combine with SerialNumber???  Depends on potential reuse.
     length: int
 
-    def __init__(self, address: int, key: str, name: str, length: int, **kwargs: Unpack[RegisterEntryOptional]) -> None:
+    def __init__(
+        self,
+        address: int,
+        key: str,
+        name: str,
+        length: int,
+        **kwargs: Unpack[RegisterEntryOptional],
+    ) -> None:
         """Initialize a string register entry."""
         self.length = length
 
@@ -225,9 +235,9 @@ class SerialNumberEntry(StringEntry):
 
         # TODO - This must be moved to a location where it will only be run if the register is read
         # just prior to it running.  _post_process is a sledgehammer
-        from ...helpers.device_info import SolArkDeviceInfo
+        from ...helpers.device_registry_helper import DeviceRegistryHelper
 
-        SolArkDeviceInfo.handle_serial_number_change(runtime_data, str(self.sensor_value))
+        DeviceRegistryHelper.handle_serial_number_change(runtime_data, str(self.sensor_value))
 
 
 # ----------------------------
@@ -381,6 +391,9 @@ class BatteryCurrentEntry(RegisterIntEntry):
     }
 
 
+# ----------------------------
+# Battery Capacity
+# ----------------------------
 class BatteryCapacityEntry(RegisterIntEntry):
     """Register entry for amp-hour capacity values."""
 

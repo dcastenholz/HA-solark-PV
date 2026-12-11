@@ -5,11 +5,11 @@ from typing import TYPE_CHECKING, ClassVar
 
 from homeassistant.components.binary_sensor import BinarySensorEntityDescription
 
-from ..map.entry.binary_sensor_entity_type import BinarySensorClass
-from .entity_description_mixin import SolArkEntityDescriptionMixin
+from ..map.entry.binary_sensor_class import BinarySensorClass
+from .entity_description_mixin import EntityDescriptionMixin
 
 if TYPE_CHECKING:
-    from ..map.entry.binary_sensor_entry import BaseBinarySensorMapEntry  # noqa: F401
+    from ..map.entry.binary_sensor_map_entry import BinarySensorMapEntry  # noqa: F401
 
 
 # ----------------------------------
@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 # ----------------------------------
 @dataclass(kw_only=True, frozen=True)
 class SolArkBinarySensorEntityDescription(
-    SolArkEntityDescriptionMixin["BaseBinarySensorMapEntry"],
+    EntityDescriptionMixin["BinarySensorMapEntry"],
     BinarySensorEntityDescription,
 ):
     """SolArk-specific sensor description."""
@@ -27,6 +27,6 @@ class SolArkBinarySensorEntityDescription(
     # TODO - Is this needed at all???
     description: str | None = None
 
-    passthrough_options: ClassVar[frozenset[str]] = SolArkEntityDescriptionMixin.passthrough_options | {
+    passthrough_options: ClassVar[frozenset[str]] = EntityDescriptionMixin.passthrough_options | {
         "description",
     }

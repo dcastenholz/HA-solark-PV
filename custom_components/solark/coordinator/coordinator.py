@@ -9,9 +9,9 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from ..config.config_schema import CONF_OPTION_READ_TIME_OF_USE_REGISTERS
 from ..data import SolArkData
-from ..helpers.base_entry_list import BaseEntryList
 from ..helpers.entity_registry_helper import EntityRegistryHelper
 from ..map.entry.map_entry_data_type import SensorValue
+from ..maps.map_entry_groups import MapEntryGroups
 from ..modbus.modbus_client import SolArkModbusClient
 from .coordinator_data import CoordinatorData
 from .coordinator_map_processor import CoordinatorMapProcessor
@@ -135,7 +135,7 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
                 # TODO - Move this to a static data list and read once and save values.
                 # TODO - revisit the success and has_inverter_data logic.
                 pipeline_ok = await self.hass.async_add_executor_job(
-                    modbus_client.read_register_collection, BaseEntryList.ENABLED_BY_DEFAULT_INVERTER_DATA, enabled_entries
+                    modbus_client.read_register_collection, MapEntryGroups.ENABLED_BY_DEFAULT_INVERTER_DATA, enabled_entries
                 )
                 if pipeline_ok:
                     self.has_inverter_data = True
@@ -148,7 +148,7 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
             try:
                 # Read realtime data
                 pipeline_ok = await self.hass.async_add_executor_job(
-                    modbus_client.read_register_collection, BaseEntryList.READ_REALTIME_REGISTER_COLLECTION, enabled_entries
+                    modbus_client.read_register_collection, MapEntryGroups.READ_REALTIME_REGISTER_COLLECTION, enabled_entries
                 )
 
             except Exception as e:
@@ -161,7 +161,7 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
                     # TODO - Combine this with the other reads of BaseEntryList.TIME_OF_USE_REGISTER_COLLECTION
                     # Read time of use data
                     pipeline_ok = await self.hass.async_add_executor_job(
-                        modbus_client.read_register_collection, BaseEntryList.TIME_OF_USE_REGISTER_COLLECTION, enabled_entries
+                        modbus_client.read_register_collection, MapEntryGroups.TIME_OF_USE_REGISTER_COLLECTION, enabled_entries
                     )
 
                     # Update the Time of Use configuration model.
@@ -312,7 +312,7 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
 
             # Read and decode only the TOU register range.
             success = await self.hass.async_add_executor_job(
-                modbus_client.read_register_collection, BaseEntryList.TIME_OF_USE_REGISTER_COLLECTION, enabled_entries
+                modbus_client.read_register_collection, MapEntryGroups.TIME_OF_USE_REGISTER_COLLECTION, enabled_entries
             )
 
             # Update the Time of Use configuration model.
@@ -330,7 +330,7 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
             # self._runtime_data.tou.refresh_current_from_registers()
 
             # Collect only the TOU entities.
-            tou_keys = {entry.key for entry in BaseEntryList.TIME_OF_USE_REGISTER_COLLECTION}
+            tou_keys = {entry.key for entry in MapEntryGroups.TIME_OF_USE_REGISTER_COLLECTION}
 
             updates = {
                 key: value

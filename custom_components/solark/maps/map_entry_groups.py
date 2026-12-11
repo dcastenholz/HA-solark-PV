@@ -1,19 +1,17 @@
 """Helpers for setting default enabled SolArk sensors."""
 
-from ..map.entry.base_map_entry import BaseMapEntry
+from ..map.entry.map_entry import MapEntry
 from ..map.register_collection import RegisterCollection
 from ..map.register_range import RegisterRange
-from ..maps.solark_metrics_map import SolArkMetricsMap
-from ..maps.solark_register_map import SolArkRegisterMap
-from ..maps.solark_sensor_map import SolArkSensorMap
+from .solark_metrics_map import SolArkMetricsMap
+from .solark_register_map import SolArkRegisterMap
+from .solark_sensor_map import SolArkSensorMap
 
 
-class BaseEntryList:
+class MapEntryGroups:
     """Collections of predefined map entries."""
 
-    ENABLED_BY_DEFAULT_INVERTER_DATA: RegisterCollection = RegisterCollection(
-        ranges=[RegisterRange(SolArkRegisterMap.SN, SolArkRegisterMap.INFO_RATED_POWER)]
-    )  # R3 - R16
+    ENABLED_BY_DEFAULT_INVERTER_DATA: RegisterCollection = RegisterCollection(ranges=[RegisterRange(SolArkRegisterMap.SN, SolArkRegisterMap.INFO_RATED_POWER)])  # R3 - R16
 
     ENABLED_BY_DEFAULT_CLASSIC = RegisterCollection(
         ranges=[
@@ -44,12 +42,12 @@ class BaseEntryList:
         ]
     )
 
-    ENABLED_BY_DEFAULT_CLASSIC_NON_REGISTERS: list[BaseMapEntry] = [
+    ENABLED_BY_DEFAULT_CLASSIC_NON_REGISTERS: list[MapEntry] = [
         SolArkMetricsMap.UPDATE_SUCCESSFUL_COUNT,
         SolArkSensorMap.FAULTMSG,
     ]
 
-    METRICS_SENSORS: list[BaseMapEntry] = [
+    METRICS_SENSORS: list[MapEntry] = [
         SolArkMetricsMap.UPDATE_ATTEMPT_COUNT,
         SolArkMetricsMap.UPDATE_SUCCESSFUL_COUNT,
         SolArkMetricsMap.UPDATE_FAILED_COUNT,
@@ -66,7 +64,7 @@ class BaseEntryList:
         SolArkMetricsMap.MIN_DATA_UPDATE_DURATION,
     ]
 
-    TIME_OF_USE_SENSORS: list[BaseMapEntry] = [
+    TIME_OF_USE_SENSORS: list[MapEntry] = [
         SolArkSensorMap.TIMEOFUSE_ENABLED,
         SolArkSensorMap.TIMEOFUSE_ENABLED_MONDAY,
         SolArkSensorMap.TIMEOFUSE_ENABLED_TUESDAY,
@@ -83,7 +81,7 @@ class BaseEntryList:
         ]
     )
 
-    TIME_OF_USE_ALL_SENSORS: list[BaseMapEntry] = TIME_OF_USE_SENSORS + TIME_OF_USE_REGISTER_COLLECTION.as_list
+    TIME_OF_USE_ALL_SENSORS: list[MapEntry] = TIME_OF_USE_SENSORS + TIME_OF_USE_REGISTER_COLLECTION.as_list
 
     # These ranges are set up to read up to 125 registers per read which is the Modbus max.
     # They may be further broken down into smaller ranges if the user sets a lower 'max registers per read' option.

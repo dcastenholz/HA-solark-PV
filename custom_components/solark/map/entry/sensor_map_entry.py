@@ -8,11 +8,10 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import EntityCategory
 
 from ..._entity_description.sensor_entity_description import NativeUnit, SolArkSensorEntityDescription
-from ..._sensor.sensor_class import SensorClass
-from ..._sensor.sensor_mixin import SensorMixin
 from ...coordinator.coordinator_metrics import CoordinatorMetrics
-from ...map.entry.map_entry_data_type import SensorValueType
-from .base_map_entry import BaseMapEntry
+from .map_entry import MapEntry
+from .map_entry_data_type import SensorValueType
+from .sensor_class import SensorClass
 
 if TYPE_CHECKING:
     from ...data import SolArkData
@@ -21,8 +20,10 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 
-class BaseSensorEntry[TSensorValue: SensorValueType](BaseMapEntry[SolArkSensorEntityDescription, TSensorValue], SensorMixin[TSensorValue]):
+class SensorMapEntry[TSensorValue: SensorValueType](MapEntry[SolArkSensorEntityDescription, TSensorValue]):
     """Base class for all sensors."""
+
+    ENTITY_DESCRIPTION_CLS = SolArkSensorEntityDescription
 
     state_class: SensorStateClass | None
 
@@ -31,7 +32,7 @@ class BaseSensorEntry[TSensorValue: SensorValueType](BaseMapEntry[SolArkSensorEn
     }
 
 
-class MetricsEntry(BaseSensorEntry):
+class MetricsEntry(SensorMapEntry):
     """Sensor entry backed by coordinator metrics."""
 
     DEFAULTS = {
@@ -64,7 +65,7 @@ class MetricsEntry(BaseSensorEntry):
 # ----------------------------
 # Power
 # ----------------------------
-class PowerEntry(BaseSensorEntry[float]):
+class PowerEntry(SensorMapEntry[float]):
     """Sensor entry for power values."""
 
     DEFAULTS = {
@@ -77,7 +78,7 @@ class PowerEntry(BaseSensorEntry[float]):
 # ----------------------------
 # Energy Total Increasing
 # ----------------------------
-class EnergyTotalIncreasingCalculatedEntry(BaseSensorEntry[float]):
+class EnergyTotalIncreasingCalculatedEntry(SensorMapEntry[float]):
     """Sensor entry for total increasing energy values."""
 
     DEFAULTS = {
@@ -90,7 +91,7 @@ class EnergyTotalIncreasingCalculatedEntry(BaseSensorEntry[float]):
 # ----------------------------
 # Diagnostic
 # ----------------------------
-class DiagnosticEntry(BaseSensorEntry[str]):
+class DiagnosticEntry(SensorMapEntry[str]):
     """Sensor entry for diagnostic values."""
 
     DEFAULTS = {
@@ -102,7 +103,7 @@ class DiagnosticEntry(BaseSensorEntry[str]):
 # ----------------------------
 # Config
 # ----------------------------
-class ConfigInfoEntry(BaseSensorEntry[str]):
+class ConfigInfoEntry(SensorMapEntry[str]):
     """Sensor entry for configuration values."""
 
     DEFAULTS = {
@@ -117,7 +118,7 @@ class ConfigInfoEntry(BaseSensorEntry[str]):
 # ----------------------------
 # Generator Relay
 # ----------------------------
-class GeneratorRelayEntry(BaseSensorEntry[int]):
+class GeneratorRelayEntry(SensorMapEntry[int]):
     """Sensor entry for generator relay state."""
 
     DEFAULTS = {
@@ -145,7 +146,7 @@ class GeneratorRelayEntry(BaseSensorEntry[int]):
 # ----------------------------
 # Battery Measurement Mode
 # ----------------------------
-class BatteryMeasurementModeEntry(BaseSensorEntry[int]):
+class BatteryMeasurementModeEntry(SensorMapEntry[int]):
     """Sensor entry for battery measurement mode."""
 
     DynamicIcon = {
@@ -168,7 +169,7 @@ class BatteryMeasurementModeEntry(BaseSensorEntry[int]):
 # ----------------------------
 # Date and Time
 # ----------------------------
-class DateTimeEntry(BaseSensorEntry):
+class DateTimeEntry(SensorMapEntry):
     """Register entry for time-of-use time values."""
 
     DEFAULTS = {

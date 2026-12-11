@@ -6,7 +6,7 @@ from typing import Any, ClassVar, Self
 
 
 @dataclass(kw_only=True, frozen=True)
-class SolArkEntityDescriptionMixin[TEntry]:
+class EntityDescriptionMixin[TEntry]:
     """Shared Sol-Ark entity description behavior."""
 
     exclude_from_recorder: bool = False

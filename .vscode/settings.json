@@ -10,5 +10,9 @@
     "editor.defaultFormatter": "vscode.typescript-language-features",
     "editor.formatOnSave": true
   },
-  "python.analysis.languageServerMode": "default"
+  "python.analysis.languageServerMode": "default",
+  "python.analysis.indexing": true,
+  "python.analysis.userFileIndexingLimit": -1,
+  "python.analysis.diagnosticMode": "workspace",
+  "python.analysis.autoSearchPaths": true
 }

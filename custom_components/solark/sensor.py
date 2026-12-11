@@ -11,12 +11,12 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from ._entity_description.sensor_entity_description import SolArkSensorEntityDescription
-from ._sensor.sensor_class import SensorClass
 from .config.config_sensor import ConfigSensor
 from .const import FORMAT_TOU_SENSORS_24HOUR
 from .data import SolArkData
 from .map.entry.map_entry_data_type import SensorValue
-from .map.entry.sensor_entry import BaseSensorEntry
+from .map.entry.sensor_class import SensorClass
+from .map.entry.sensor_map_entry import SensorMapEntry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -115,7 +115,7 @@ class SolArkSensorEntity(SensorEntity, ABC):
             self._attr_translation_key = self.sensor_dynamic_values.value
 
     @property
-    def entry_class(self) -> type[BaseSensorEntry]:
+    def entry_class(self) -> type[SensorMapEntry]:
         """Return the map entry class that defines this sensor."""
         return self.entity_description.entry_class
 

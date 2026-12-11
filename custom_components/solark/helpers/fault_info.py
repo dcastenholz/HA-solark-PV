@@ -63,4 +63,5 @@ def decode_fault_bitmap(bitmap: int) -> dict[int, DecodedFault]:
                 active=True,
             )
 
+    # TODO - Add notification events on finding a fault?
     return faults

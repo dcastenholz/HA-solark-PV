@@ -7,11 +7,10 @@ from typing import TYPE_CHECKING, Any, Self, TypedDict, Unpack
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.const import EntityCategory
 
-from ..._binary_sensor.binary_sensor_mixin import BinarySensorMixin
 from ..._entity_description.binary_sensor_entity_description import SolArkBinarySensorEntityDescription
 from ...coordinator.coordinator_metrics import CoordinatorMetrics
-from .base_map_entry import BaseMapEntry, BaseMapEntryOptionalArgs
-from .binary_sensor_entity_type import BinarySensorClass
+from .binary_sensor_class import BinarySensorClass
+from .map_entry import MapEntry, MapEntry_OptionalArgs
 
 if TYPE_CHECKING:
     from ...data import SolArkData
@@ -20,14 +19,16 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 
-class BinarySensorEntryOptional(BaseMapEntryOptionalArgs, TypedDict, total=False):
+class BinarySensorEntryOptional(MapEntry_OptionalArgs, TypedDict, total=False):
     """Optional keyword arguments for binary sensor map entries."""
 
     device_class: BinarySensorDeviceClass
 
 
-class BaseBinarySensorMapEntry(BaseMapEntry[SolArkBinarySensorEntityDescription, bool], BinarySensorMixin):
+class BinarySensorMapEntry(MapEntry[SolArkBinarySensorEntityDescription, bool]):
     """Base class for all binary sensor map entries."""
+
+    ENTITY_DESCRIPTION_CLS = SolArkBinarySensorEntityDescription
 
     DEFAULTS = {
         "sensor_class": BinarySensorClass.DEFAULT_BINARYSENSOR,
@@ -41,7 +42,7 @@ class BaseBinarySensorMapEntry(BaseMapEntry[SolArkBinarySensorEntityDescription,
 # ----------------------------
 # Time of Use Enabled
 # ----------------------------
-class TimeOfUse_EnabledEntry(BaseBinarySensorMapEntry):
+class TimeOfUse_EnabledEntry(BinarySensorMapEntry):
     """Sensor entry for overall or per-day time-of-use enabled state.
 
     The enabled_index parameter selects which bit of the TIMEOFUSE_ENABLED_RAW register to use for the sensor value.
@@ -85,7 +86,7 @@ class TimeOfUse_EnabledEntry(BaseBinarySensorMapEntry):
     # }
 
 
-class MetricsSuccessFailureEntry(BaseBinarySensorMapEntry):
+class MetricsSuccessFailureEntry(BinarySensorMapEntry):
     """Binary sensor entry backed by coordinator metric success values."""
 
     DEFAULTS = {
@@ -122,7 +123,7 @@ class MetricsSuccessFailureEntry(BaseBinarySensorMapEntry):
 # ----------------------------
 # Binary
 # ----------------------------
-class BinaryProblemEntry(BaseBinarySensorMapEntry):
+class BinaryProblemEntry(BinarySensorMapEntry):
     """Binary sensor entry that reports a problem state."""
 
     DEFAULTS = {

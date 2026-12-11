@@ -7,7 +7,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import _LOGGER, HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .config.config_option import SolArkOptionEntityMixin
+from .config.config_option_mixin import ConfigOptionMixin
 from .config.config_schema import (
     CONF_OPTION_ENABLE_EXTENDED_DATA_METRICS,
     CONF_OPTION_ENABLE_REGISTER_WRITES,
@@ -15,7 +15,7 @@ from .config.config_schema import (
 )
 from .coordinator.coordinator import SolArkCoordinator
 from .data import SolArkData
-from .helpers.base_entry_list import BaseEntryList
+from .maps.map_entry_groups import MapEntryGroups
 from .sensor import add_sensor_entities
 
 
@@ -39,7 +39,7 @@ async def async_setup_entry(
     async_add_entities(switches)
 
 
-class SolArkOptionSwitch(SolArkOptionEntityMixin, SwitchEntity):
+class SolArkOptionSwitch(ConfigOptionMixin, SwitchEntity):
     """Base class for Sol-Ark option switches."""
 
     option_key: str
@@ -118,7 +118,7 @@ class SolArkTimeOfUseEnabledSwitch(SolArkOptionSwitch):
             # Add in-memory sensor entities for the Time of Use sensors.
             add_sensor_entities(
                 runtime_data,
-                {entry.key for entry in BaseEntryList.TIME_OF_USE_ALL_SENSORS},
+                {entry.key for entry in MapEntryGroups.TIME_OF_USE_ALL_SENSORS},
             )
 
     def sync_entities(self, enabled: bool) -> None:
@@ -129,7 +129,7 @@ class SolArkTimeOfUseEnabledSwitch(SolArkOptionSwitch):
             enabled,
         )
 
-        self.runtime_data.entity_registry_helper.set_or_clear_entities_enabled(BaseEntryList.TIME_OF_USE_ALL_SENSORS, enabled)
+        self.runtime_data.entity_registry_helper.set_or_clear_entities_enabled(MapEntryGroups.TIME_OF_USE_ALL_SENSORS, enabled)
 
 
 class SolArkRegisterWritesEnabledSwitch(SolArkOptionSwitch):
@@ -153,10 +153,10 @@ class SolArkExtendedDataMetricsEnabledSwitch(SolArkOptionSwitch):
         if enabled:
             add_sensor_entities(
                 runtime_data,
-                {entry.key for entry in BaseEntryList.METRICS_SENSORS},
+                {entry.key for entry in MapEntryGroups.METRICS_SENSORS},
             )
 
     def sync_entities(self, enabled: bool) -> None:
         """Enable or disable every Data Metrics entity for this config entry."""
 
-        self.runtime_data.entity_registry_helper.set_or_clear_entities_enabled(BaseEntryList.METRICS_SENSORS, enabled)
+        self.runtime_data.entity_registry_helper.set_or_clear_entities_enabled(MapEntryGroups.METRICS_SENSORS, enabled)
