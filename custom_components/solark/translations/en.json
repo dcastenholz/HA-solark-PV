@@ -55,18 +55,49 @@
   },
   "entity": {
     "binary_sensor": {
-      "success_failure": {
+      "success_failure_dynamic_values": {
         "name": "Status",
         "state": {
           "on": "Success",
           "off": "Failure"
         }
       },
-      "enabled_disabled": {
+      "enabled_disabled_dynamic_values": {
         "name": "Status",
         "state": {
           "on": "Enabled",
           "off": "Disabled"
+        }
+      }
+    },
+    "sensor": {
+      "battery_measurement_mode_values": {
+        "state": {
+          "0": "Voltage",
+          "1": "SOC",
+          "2": "No Battery"
+        }
+      },
+      "generator_relay_values": {
+        "state": {
+          "0": "Open",
+          "1": "Closed",
+          "2": "No Connection",
+          "3": "Closed when Generator is on"
+        }
+      },
+      "grid_relay_values": {
+        "state": {
+          "0": "Open",
+          "1": "Closed"
+        }
+      },
+      "tou_charge_sell_values": {
+        "state": {
+          "0": "None",
+          "1": "Charge",
+          "2": "Sell",
+          "3": "Charge & Sell"
         }
       }
     },

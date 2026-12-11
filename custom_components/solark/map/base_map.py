@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING, Any, ClassVar, TypeVar, cast
 from homeassistant.const import EntityCategory
 from homeassistant.helpers.entity import EntityDescription
 
-from .._entity_description.register_value_types import SensorValue
-from .entry.base_entry import BaseMapEntry
+from .entry.base_map_entry import BaseMapEntry
+from .entry.map_entry_data_type import SensorValue
 
 _LOGGER = logging.getLogger(__name__)
 

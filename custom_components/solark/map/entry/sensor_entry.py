@@ -1,6 +1,5 @@
 """Sensor map entries for SolArk."""
 
-from abc import ABC
 from collections.abc import Callable
 import logging
 from typing import TYPE_CHECKING, Any, Self
@@ -8,12 +7,12 @@ from typing import TYPE_CHECKING, Any, Self
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import EntityCategory
 
-from ..._entity_description.register_value_types import SensorValueType
+from ..._entity_description.sensor_entity_description import NativeUnit, SolArkSensorEntityDescription
 from ..._sensor.sensor_class import SensorClass
-from ..._sensor.sensor_entity_description import NativeUnit, SolArkSensorEntityDescription
 from ..._sensor.sensor_mixin import SensorMixin
 from ...coordinator.coordinator_metrics import CoordinatorMetrics
-from .base_entry import BaseMapEntry
+from ...map.entry.map_entry_data_type import SensorValueType
+from .base_map_entry import BaseMapEntry
 
 if TYPE_CHECKING:
     from ...data import SolArkData
@@ -22,21 +21,8 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 
-class BaseSensorEntry[TSensorValue: SensorValueType](
-    BaseMapEntry[SolArkSensorEntityDescription, TSensorValue], SensorMixin[TSensorValue], ABC
-):
-    """Base class for all sensors.
-
-    BaseSensorEntry[TSensorValue]
-
-        Type Parameters:
-            TSensorValue: the type of the sensor display value.
-
-    Abstract base class for all sensors.
-
-        Provides:
-            state class
-    """
+class BaseSensorEntry[TSensorValue: SensorValueType](BaseMapEntry[SolArkSensorEntityDescription, TSensorValue], SensorMixin[TSensorValue]):
+    """Base class for all sensors."""
 
     state_class: SensorStateClass | None
 
@@ -134,24 +120,26 @@ class ConfigInfoEntry(BaseSensorEntry[str]):
 class GeneratorRelayEntry(BaseSensorEntry[int]):
     """Sensor entry for generator relay state."""
 
+    DEFAULTS = {
+        "state_class": None,
+        "sensor_class": SensorClass.GENERATOR_RELAY,
+    }
+
     # This is the most fundamental value that is read from the registers
     _register_value_low_4_bits: int
 
-    DynamicValueAndIcon = {
-        0: ("Open", "mdi:electric-switch"),
-        1: ("Closed", "mdi:electric-switch-closed"),
-        2: ("No Connection", "mdi:connection"),
-        3: ("Closed when Generator is on", "mdi:generator-portable"),
+    DynamicIcon = {
+        0: "mdi:electric-switch",
+        1: "mdi:electric-switch-closed",
+        2: "mdi:connection",
+        3: "mdi:generator-portable",
     }
 
     def calc_sensor_value(self, runtime_data: SolArkData) -> None:
         """Calculate generator relay state from the raw register value."""
+        # TODO - Should this be low 2 bits?
         _register_value_low_4_bits = runtime_data.register_map.GEN_RLY_RAW.sensor_value
         self._sensor_value = (_register_value_low_4_bits & 0x0F) if _register_value_low_4_bits is not None else None  # mask low 4 bits
-
-    DEFAULTS = {
-        "state_class": None,
-    }
 
 
 # ----------------------------
@@ -160,10 +148,10 @@ class GeneratorRelayEntry(BaseSensorEntry[int]):
 class BatteryMeasurementModeEntry(BaseSensorEntry[int]):
     """Sensor entry for battery measurement mode."""
 
-    DynamicValueAndIcon = {
-        0: ("Voltage", "mdi:battery-unknown"),
-        1: ("SOC", "mdi:battery-unknown"),
-        2: ("No Battery", "mdi:battery-off-outline"),
+    DynamicIcon = {
+        0: "mdi:battery-unknown",
+        1: "mdi:battery-unknown",
+        2: "mdi:battery-off-outline",
     }
 
     def calc_sensor_value(self, runtime_data: SolArkData) -> None:
@@ -173,47 +161,17 @@ class BatteryMeasurementModeEntry(BaseSensorEntry[int]):
 
     DEFAULTS = {
         "state_class": None,
+        "sensor_class": SensorClass.BATTERY_MEASUREMENT_MODE,
     }
 
 
 # ----------------------------
-# Time of Use Enabled
+# Date and Time
 # ----------------------------
-class TimeOfUse_EnabledEntry(BaseSensorEntry[bool]):
-    """Sensor entry for overall or per-day time-of-use enabled state."""
-
-    # DAYS_OF_WEEK = {
-    #     1: "Monday",
-    #     2: "Tuesday",
-    #     3: "Wednesday",
-    #     4: "Thursday",
-    #     5: "Friday",
-    #     6: "Saturday",
-    #     7: "Sunday",
-    # }
-
-    DynamicValueAndIcon = {
-        False: ("Disabled", "mdi:checkbox-blank-circle-outline"),
-        True: ("Enabled", "mdi:checkbox-marked-circle-outline"),
-    }
-
-    def __init__(self, *, enabled_index: int, **kwargs):
-        """Initialize the time-of-use entry for its register bit."""
-        if enabled_index not in range(8):
-            raise ValueError("enabled_index must be between 0 and 7")
-
-        super().__init__(**kwargs)
-        self.enabled_index = enabled_index
-
-    # @property
-    # def day_of_week(self) -> str | None:
-    #     """Return the selected weekday, or None for overall enable."""
-    #     return self.DAYS_OF_WEEK.get(self.enabled_index)
-
-    def calc_sensor_value(self, runtime_data: SolArkData) -> None:
-        """Calculate the enabled state from the selected register bit."""
-        self._sensor_value = runtime_data.register_map.TIMEOFUSE_ENABLED_RAW.get_bit(self.enabled_index)
+class DateTimeEntry(BaseSensorEntry):
+    """Register entry for time-of-use time values."""
 
     DEFAULTS = {
-        "state_class": None,
+        "icon": "mdi:calendar-clock",
+        "sensor_class": SensorClass.DATETIME,
     }

@@ -7,18 +7,17 @@ from typing import TYPE_CHECKING
 
 from homeassistant.util import dt as dt_util
 
-from .._sensor.sensor_class import SensorClass
 from ..helpers.fault_info import translate_fault_code_to_messages
-from ..map.entry.binary_sensor_entry import BinaryProblemEntry
+from ..map.entry.binary_sensor_entry import BinaryProblemEntry, TimeOfUse_EnabledEntry
 from ..map.entry.sensor_entry import (
     BaseSensorEntry,
     BatteryMeasurementModeEntry,
     ConfigInfoEntry,
+    DateTimeEntry,
     DiagnosticEntry,
     EnergyTotalIncreasingCalculatedEntry,
     GeneratorRelayEntry,
     PowerEntry,
-    TimeOfUse_EnabledEntry,
 )
 from ..map.sensor_map import SensorMap
 from ..maps.solark_register_map import SolArkRegisterMap
@@ -144,18 +143,6 @@ def has_fault_data_updated(entry: BaseSensorEntry[bool], runtime_data: SolArkDat
     entry.sensor_value = random.choice([True, False])
 
 
-@staticmethod
-def time_of_use_enabled_data_updated(entry: BaseSensorEntry[bool], runtime_data: SolArkData) -> None:
-    """Update the time of use enabled sensor value."""
-    if entry.register_value is None:
-        return
-
-    raw = int(entry.register_value)
-    if not (raw & 0x01):
-        entry.register_value = "ALL DAYS OFF"
-        return
-
-
 class SolArkSensorMap(SensorMap):
     """Class that declares sensors that need custom code to process other data."""
 
@@ -165,9 +152,7 @@ class SolArkSensorMap(SensorMap):
     FIRMWARE = DiagnosticEntry(key="firmware", name="Firmware Versions", set_sensor_value=firmware_data_updated)
     MPPT_INFO = DiagnosticEntry(key="info_mppt_count", name="MPPT Count", set_sensor_value=info_mppt_count_data_updated)
     PHASE_INFO = DiagnosticEntry(key="info_phase_count", name="Phase Count", set_sensor_value=info_phase_count_data_updated)
-    SYSTEM_DATE_TIME = BaseSensorEntry(
-        key="system_date_time", name="System Date Time", icon="mdi:clock", sensor_class=SensorClass.DATETIME, exclude_from_recorder=True, set_sensor_value=system_date_time_data_updated
-    )
+    SYSTEM_DATE_TIME = DateTimeEntry(key="system_date_time", name="System Date Time", exclude_from_recorder=True, set_sensor_value=system_date_time_data_updated)
 
     # TODO - Add 2 separate sensors or get concensus on changing entiity name(s) to match the SolArk documentation.
     # Caution: this is used by the hub to indicate a communication error with the device.

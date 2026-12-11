@@ -1,5 +1,6 @@
 """Binary sensor platform for the SolArk integration."""
 
+from enum import Enum
 import logging
 
 from homeassistant.components.binary_sensor import BinarySensorEntity
@@ -7,10 +8,10 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from ._binary_sensor.binary_sensor_dynamic_value_set import BinarySensorDynamicValueSet
-from ._binary_sensor.binary_sensor_entity_description import SolArkBinarySensorEntityDescription
+from ._entity_description.binary_sensor_entity_description import SolArkBinarySensorEntityDescription
 from .data import SolArkData
-from .map.entry.binary_sensor_entry import BaseBinarySensorEntry
+from .map.entry.binary_sensor_entity_type import BinarySensorClass
+from .map.entry.binary_sensor_entry import BaseBinarySensorMapEntry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -21,15 +22,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
 
     entities = []
 
-    # Only binary sensors
+    # Create in-memory binary sensor entity instances from descriptions.
     for entity_description in runtime_data.descriptions_of_type(SolArkBinarySensorEntityDescription):
-        entity_class_name: str = entity_description.entry_class.ENTITY_CLASS
-
-        entity_cls: type[SolArkBinarySensor] = ENTITY_CLASS_MAP[entity_class_name]
+        entity_cls = BINARY_SENSOR_CLASS_MAP[entity_description.sensor_class]
         entities.append(entity_cls(runtime_data, entity_description))
 
     async_add_entities(entities)
     return True
+
+
+class BinarySensorDynamicValueSet(Enum):
+    """Value pairs for binary sensor state.
+
+    The value set in the binary sensor sets the _attr_translation_key attribute
+    which is then used to pull the values for on and off from the translation file.
+    """
+
+    ENABLED_DISABLED = "enabled_disabled_dynamic_values"
+    SUCCESS_FAILURE = "success_failure_dynamic_values"
 
 
 # TODO - This whole class and associated platform setup should go away unless we acutally want the On/Off behavior.
@@ -56,25 +66,17 @@ class SolArkBinarySensor(BinarySensorEntity):
         self._attr_should_poll = description.should_poll
         self._attr_device_class = description.device_class
 
+        # Get values from the translation file for the on/off states if a dynamic value set is provided.
         if self.binary_sensor_dynamic_values is not None:
             self._attr_translation_key = self.binary_sensor_dynamic_values.value
 
     @property
-    def entry_class(self) -> type[BaseBinarySensorEntry]:
+    def entry_class(self) -> type[BaseBinarySensorMapEntry]:
         """Return the map entry class that created this entity."""
         return self.entity_description.entry_class
 
     @property
-    def icon(self) -> str | None:
-        """Return the dynamic icon when available."""
-        icon = self.entry_class.dynamic_icon(self.data_value)
-        if icon is not None:
-            # _LOGGER.debug("Using dynamic icon %r for sensor %s with data value %r", icon, self._attr_name, self.data_value)
-            return icon
-        return self.entity_description.icon
-
-    @property
-    def data_value(self):
+    def data_value(self) -> bool:
         """Return this entity's latest coordinator value."""
         return self.data.get(self.entity_description.key)
 
@@ -98,6 +100,15 @@ class SolArkBinarySensor(BinarySensorEntity):
         # fallback: assume raw boolean/int
         return bool(value)
 
+    @property
+    def icon(self) -> str | None:
+        """Return the dynamic icon when available."""
+        icon = self.entry_class.dynamic_icon(self.data_value)
+        if icon is not None:
+            # _LOGGER.debug("Using dynamic icon %r for sensor %s with data value %r", icon, self._attr_name, self.data_value)
+            return icon
+        return self.entity_description.icon
+
 
 class SuccessFailureBinarySensor(SolArkBinarySensor):
     """Represent a SolArk binary sensor entity."""
@@ -111,8 +122,9 @@ class EnabledDisabledBinarySensor(SolArkBinarySensor):
     binary_sensor_dynamic_values = BinarySensorDynamicValueSet.ENABLED_DISABLED
 
 
-ENTITY_CLASS_MAP = {
-    "SolArkBinarySensor": SolArkBinarySensor,
-    "SuccessFailureBinarySensor": SuccessFailureBinarySensor,
-    "EnabledDisabledBinarySensor": EnabledDisabledBinarySensor,
+"""Map the ENTITY_CLASS attribute of the entity description to the sensor class instantiated."""
+BINARY_SENSOR_CLASS_MAP = {
+    BinarySensorClass.DEFAULT_BINARYSENSOR: SolArkBinarySensor,
+    BinarySensorClass.BINARYSENSOR_SUCCESS_FAILURE: SuccessFailureBinarySensor,
+    BinarySensorClass.BINARYSENSOR_ENABLED_DISABLED: EnabledDisabledBinarySensor,
 }

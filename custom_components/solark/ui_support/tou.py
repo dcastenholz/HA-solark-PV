@@ -5,8 +5,8 @@ from dataclasses import asdict, dataclass, field
 from typing import Literal
 
 from ..data import SolArkData
+from ..map.entry.binary_sensor_entry import TimeOfUse_EnabledEntry
 from ..map.entry.register_entry import BatteryVoltageEntry, PowerEntry, SOCEntry, TimeOfUse_ChargeSellEntry, TimeOfUse_TimeEntry
-from ..map.entry.sensor_entry import TimeOfUse_EnabledEntry
 from ..maps.solark_register_map import SolArkRegisterMap
 from ..maps.solark_sensor_map import BatteryMeasurementModeEntry, SolArkSensorMap
 

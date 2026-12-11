@@ -5,8 +5,8 @@ import logging
 
 from homeassistant.helpers.entity import EntityDescription
 
-from ..._entity_description.register_value_types import SensorValueType
-from .base_entry import BaseMapEntry
+from .base_map_entry import BaseMapEntry
+from .map_entry_data_type import SensorValueType
 
 _LOGGER = logging.getLogger(__name__)
 

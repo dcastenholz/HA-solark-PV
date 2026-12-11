@@ -7,12 +7,12 @@ from typing import TYPE_CHECKING, Self, TypedDict, Unpack
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import EntityCategory
 
-from ..._entity_description.register_value_types import DataType, NumericRegisterValueType, SensorValueType
+from ..._entity_description.sensor_entity_description import NativeUnit, SolArkSensorEntityDescription
 from ..._sensor.sensor_class import SensorClass
-from ..._sensor.sensor_entity_description import NativeUnit, SolArkSensorEntityDescription
 from ..._sensor.sensor_mixin import SensorMixin
-from .base_entry import BaseMapEntryOptionalArgs
+from .base_map_entry import BaseMapEntryOptionalArgs
 from .base_register_map_entry import BaseRegisterMapEntry
+from .map_entry_data_type import DataType, NumericRegisterValueType
 
 if TYPE_CHECKING:
     from ...data import SolArkData
@@ -36,12 +36,6 @@ class RegisterEntryOptional(BaseMapEntryOptionalArgs, TypedDict, total=False):
 # ----------------------------------
 # Register Entry
 # ----------------------------------
-class BaseRegisterSensorEntry[TSensorValue: SensorValueType](
-    BaseRegisterMapEntry[SolArkSensorEntityDescription, TSensorValue], SensorMixin[TSensorValue], ABC
-):
-    """Base class for registry based sensors."""
-
-
 class RegisterNumericEntry[TSensorValue: NumericRegisterValueType](
     BaseRegisterMapEntry[SolArkSensorEntityDescription, TSensorValue], SensorMixin[TSensorValue], ABC
 ):
@@ -173,13 +167,14 @@ class RegisterFloatEntry(RegisterNumericEntry[float]):
 class GridRelayEntry(RegisterIntEntry):
     """Register entry for grid relay state."""
 
-    DynamicValueAndIcon = {
-        0: ("Open", "mdi:electric-switch"),
-        1: ("Closed", "mdi:electric-switch-closed"),
+    DynamicIcon = {
+        0: "mdi:electric-switch",
+        1: "mdi:electric-switch-closed",
     }
 
     DEFAULTS = {
         "state_class": None,
+        "sensor_class": SensorClass.GRID_RELAY,
     }
 
 
@@ -226,7 +221,7 @@ class SerialNumberEntry(StringEntry):
 
     # TODO - Make sure this is called!!!
     def _post_process(self: Self, runtime_data: SolArkData) -> None:
-        """Save the serial number to the device info serial number property"""
+        """Save the serial number to the device info serial number property."""
 
         # TODO - This must be moved to a location where it will only be run if the register is read
         # just prior to it running.  _post_process is a sledgehammer
@@ -480,15 +475,16 @@ class TimeOfUse_TimeEntry(RegisterIntEntry):
 class TimeOfUse_ChargeSellEntry(RegisterBitFieldEntry):
     """Register entry for time of use charge/sell enabled."""
 
-    DynamicValueAndIcon = {
-        0: ("None", "mdi:electric-switch"),
-        1: ("Charge", "mdi:electric-switch-closed"),
-        2: ("Sell", "mdi:electric-switch-closed"),
-        3: ("Charge & Sell", "mdi:electric-switch-closed"),
+    DynamicIcon = {
+        0: "mdi:electric-switch",
+        1: "mdi:electric-switch-closed",
+        2: "mdi:electric-switch-closed",
+        3: "mdi:electric-switch-closed",
     }
 
     DEFAULTS = {
         "state_class": None,
+        "sensor_class": SensorClass.TOU_CHARGE_SELL,
     }
 
     @property

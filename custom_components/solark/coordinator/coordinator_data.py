@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from .._entity_description.register_value_types import SensorValue
+from ..map.entry.map_entry_data_type import SensorValue
 
 
 @dataclass

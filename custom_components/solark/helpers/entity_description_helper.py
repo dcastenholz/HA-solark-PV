@@ -5,7 +5,7 @@ from dataclasses import replace
 from homeassistant.helpers.entity import EntityDescription
 
 from ..helpers.base_entry_list import BaseEntryList
-from ..map.entry.base_entry import BaseMapEntry
+from ..map.entry.base_map_entry import BaseMapEntry
 
 
 class EntityDescriptionHelper:

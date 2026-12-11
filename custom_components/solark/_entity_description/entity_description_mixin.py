@@ -1,59 +1,58 @@
-"""Shared entity description behavior for Sol-Ark map entries."""
+"""Base entity description behavior for SolArk."""
 
-from typing import Any, Protocol
-
-from homeassistant.helpers.entity import EntityDescription
-
-from .register_value_types import SensorValueType
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any, ClassVar, Self
 
 
-class EntityDescriptionMixin[TEntityDescription: EntityDescription, TSensorValue: SensorValueType]:
-    """Mixin for entities with entity descriptions."""
+@dataclass(kw_only=True, frozen=True)
+class SolArkEntityDescriptionMixin[TEntry]:
+    """Shared Sol-Ark entity description behavior."""
 
-    _entity_description: TEntityDescription
-    key: str
-    name: str = ""
-    opts: dict[str, Any]
+    exclude_from_recorder: bool = False
+    should_poll: bool = True
+    entry_class: type[TEntry]
+    name_prefix: str = ""
 
-    ENTITY_DESCRIPTION_CLS: type[EntityDescriptionFactory[TEntityDescription, type[Any]]]
-
-    # -----------------------------
-    # Entity access
-    # -----------------------------
-    @property
-    def entity_description(self) -> TEntityDescription:
-        """Return the entity description for this entry."""
-        return self._entity_description
-
-    @entity_description.setter
-    def entity_description(self, value: TEntityDescription) -> None:
-        """Set the entity description for this entry."""
-        self._entity_description = value
-
-    def _create_entity_description(self) -> Any:
-        """Subclasses must construct the entity description."""
-        return self.ENTITY_DESCRIPTION_CLS.from_kwargs(
-            key=self.key,
-            name=self.name,
-            entry_class=type(self),
-            opts=self.opts,
-        )
-
-
-class EntityDescriptionFactory[TEntityDescription: EntityDescription, EntryT: type[Any]](Protocol):
-    """Protocol for factories that create entity descriptions from entry options."""
+    # Options accepted by all Sol-Ark entity descriptions.
+    passthrough_options: ClassVar[frozenset[str]] = frozenset(
+        {
+            "exclude_from_recorder",
+            "should_poll",
+            "name_prefix",
+            "icon",
+            "entity_registry_enabled_default",
+            "entity_category",
+            "device_class",
+            "sensor_class",
+        }
+    )
 
     @classmethod
     def from_kwargs(
         cls,
-        *,
         key: str,
-        name: str | None,
-        entry_class: EntryT,
-        opts: dict[str, Any],
-    ) -> TEntityDescription:
-        """Create an entity description from entry configuration."""
-        ...
+        name: str,
+        entry_class: type[TEntry],
+        opts: Mapping[str, Any],
+    ) -> Self:
+        """Create an entity description from entry options."""
 
+        kwargs = {
+            "key": key,
+            "name": name,
+            "entry_class": entry_class,
+            **{key: value for key, value in opts.items() if key in cls.passthrough_options and value is not None},
+        }
 
-type EntityDescriptionFactoryType = type[EntityDescriptionFactory[EntityDescription, type[Any]]]
+        kwargs.update(cls._additional_kwargs(opts))
+
+        return cls(**kwargs)
+
+    @classmethod
+    def _additional_kwargs(
+        cls,
+        opts: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        """Return additional description-specific keyword arguments."""
+        return {}

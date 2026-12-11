@@ -3,7 +3,7 @@
 from abc import ABC
 
 from ..map.base_map import BaseMap
-from ..map.entry.base_entry import BaseMapEntry
+from .entry.base_map_entry import BaseMapEntry
 from .entry.sensor_entry import BaseSensorEntry
 
 

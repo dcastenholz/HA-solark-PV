@@ -1,6 +1,6 @@
 """Helpers for setting default enabled SolArk sensors."""
 
-from ..map.entry.base_entry import BaseMapEntry
+from ..map.entry.base_map_entry import BaseMapEntry
 from ..map.register_collection import RegisterCollection
 from ..map.register_range import RegisterRange
 from ..maps.solark_metrics_map import SolArkMetricsMap

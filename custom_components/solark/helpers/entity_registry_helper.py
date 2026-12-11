@@ -7,7 +7,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import _LOGGER, HomeAssistant
 from homeassistant.helpers.entity_registry import RegistryEntryDisabler, async_get
 
-from ..map.entry.base_entry import BaseMapEntry
+from ..map.entry.base_map_entry import BaseMapEntry
 from ..map.entry.base_register_map_entry import BaseRegisterMapEntry
 from ..maps.solark_register_map import SolArkRegisterMap
 
@@ -31,7 +31,7 @@ class EntityRegistryHelper:
     def enabled_register_entries(hass: HomeAssistant, config_entry: ConfigEntry) -> list[BaseRegisterMapEntry]:
         """Build the runtime register entries for enabled entities."""
 
-        return [entry for entry in SolArkRegisterMap.ALL_REGISTER_ENTRIES]
+        return list(SolArkRegisterMap.ALL_REGISTER_ENTRIES)
 
         # entity_registry = er.async_get(hass)
 

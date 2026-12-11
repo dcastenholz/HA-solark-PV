@@ -4,8 +4,8 @@ from typing import TypeVar
 
 from homeassistant.const import EntityCategory
 
-from .._entity_description.register_value_types import DataType
 from ..map.entry.base_register_map_entry import BaseRegisterMapEntry
+from ..map.entry.map_entry_data_type import DataType
 from ..map.entry.register_entry import (
     BatteryCapacityEntry,
     BatteryCurrentEntry,

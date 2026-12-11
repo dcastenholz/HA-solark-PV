@@ -16,11 +16,10 @@ import threading
 
 from pymodbus.exceptions import ConnectionException, ModbusException, ModbusIOException
 
-from .._entity_description.register_value_types import DataType
 from ..config.config_connection_type import ConnectionType
 from ..const import MODBUS_MAX_READ_REGISTER_COUNT
 from ..map.entry.base_register_map_entry import BaseRegisterMapEntry
-from ..map.entry.binary_sensor_entry import RegisterBoolEntry
+from ..map.entry.map_entry_data_type import DataType
 from ..map.entry.register_entry import RegisterNumericEntry, StringEntry
 from ..map.register_collection import RegisterCollection
 from ..map.register_range import RegisterRange
@@ -253,11 +252,6 @@ class SolArkModbusClient:
                     if entry.sensor_value is None:
                         _LOGGER.error("Failed to decode register %s with data type string: value is None", entry.address)
                         self._register_map.set_error()
-                elif isinstance(entry, RegisterBoolEntry):
-                    self._decode_register_map_bool_entry(decoder, entry)
-                    if entry.sensor_value is None:
-                        _LOGGER.error("Failed to decode register %s with data type bool: value is None", entry.address)
-                        self._register_map.set_error()
                 elif isinstance(entry, RegisterNumericEntry):
                     self._decode_register_map_numeric_entry(decoder, entry)
                     if entry.sensor_value is None:
@@ -275,11 +269,6 @@ class SolArkModbusClient:
         """Decode a single register map entry using the specified decoder, and store the value into the register entry."""
 
         entry.sensor_value = decoder.decode_string(entry.register_length * 2).decode("ascii")
-
-    def _decode_register_map_bool_entry(self, decoder: BinaryPayloadDecoder, entry: RegisterBoolEntry) -> None:
-        """Decode a single register map entry using the specified decoder, and store the value into the register entry."""
-
-        entry.sensor_value = bool(decoder.decode_16bit_uint())
 
     def _decode_register_map_numeric_entry(self, decoder: BinaryPayloadDecoder, entry: RegisterNumericEntry) -> None:
         """Decode a single register map entry using the specified decoder, and store the value into the register entry."""

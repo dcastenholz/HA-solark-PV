@@ -1,8 +1,8 @@
 """Sensor entities."""
 
 from abc import ABC, abstractmethod
+from enum import Enum
 import logging
-from typing import Any
 
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.config_entries import ConfigEntry
@@ -10,12 +10,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from ._entity_description.register_value_types import SensorValue
+from ._entity_description.sensor_entity_description import SolArkSensorEntityDescription
 from ._sensor.sensor_class import SensorClass
-from ._sensor.sensor_entity_description import SolArkSensorEntityDescription
 from .config.config_sensor import ConfigSensor
 from .const import FORMAT_TOU_SENSORS_24HOUR
 from .data import SolArkData
+from .map.entry.map_entry_data_type import SensorValue
 from .map.entry.sensor_entry import BaseSensorEntry
 
 _LOGGER = logging.getLogger(__name__)
@@ -34,6 +34,7 @@ async def async_setup_entry(
     # Calling the callback causes an immediate ui update on the values of the sensors.
     runtime_data.sensor_add_entities = async_add_entities
 
+    # Create in-memory binary sensor entity instances from descriptions.
     entities = _create_sensor_entities(
         runtime_data,
         runtime_data.descriptions_of_type(SolArkSensorEntityDescription),
@@ -41,6 +42,21 @@ async def async_setup_entry(
 
     async_add_entities(entities)
     return True
+
+
+def _create_sensor_entities(
+    runtime_data: SolArkData,
+    entity_descriptions: list[SolArkSensorEntityDescription],
+) -> list[SolArkSensorEntity]:
+    """Create in-memory sensor entity instances from descriptions."""
+    entities = []
+
+    for entity_description in entity_descriptions:
+        entity_cls: type[SolArkSensorEntity] = _get_sensor_class(entity_description.sensor_class)
+
+        entities.append(entity_cls(runtime_data, entity_description))
+
+    return entities
 
 
 def add_sensor_entities(runtime_data: SolArkData, keys: set[str]) -> None:
@@ -61,18 +77,17 @@ def add_sensor_entities(runtime_data: SolArkData, keys: set[str]) -> None:
         runtime_data.sensor_add_entities(entities)
 
 
-def _create_sensor_entities(
-    runtime_data: SolArkData,
-    descriptions: list[SolArkSensorEntityDescription],
-) -> list[SolArkSensorEntity]:
-    """Create in-memory sensor entity instances from descriptions."""
-    entities = []
+class SensorDynamicValueSet(Enum):
+    """Values for sensor state.
 
-    for description in descriptions:
-        entity_cls = _get_sensor_class(description.sensor_class)
-        entities.append(entity_cls(runtime_data, description))
+    The value set in the sensor sets the _attr_translation_key attribute
+    which is then used to pull the values from the translation file.
+    """
 
-    return entities
+    TOU_CHARGE_SELL = "tou_charge_sell_values"
+    GENERATOR_RELAY = "generator_relay_values"
+    GRID_RELAY = "grid_relay_values"
+    BATTERY_MEASUREMENT_MODE = "battery_measurement_mode_values"
 
 
 class SolArkSensorEntity(SensorEntity, ABC):
@@ -80,6 +95,8 @@ class SolArkSensorEntity(SensorEntity, ABC):
 
     All sensor classes used in a SensorMap must inherit from this.
     """
+
+    sensor_dynamic_values: SensorDynamicValueSet | None = None
 
     def __init__(self, runtime_data: SolArkData, description: SolArkSensorEntityDescription) -> None:
         """Initialize the sensor entity."""
@@ -93,10 +110,19 @@ class SolArkSensorEntity(SensorEntity, ABC):
         self._attr_exclude_from_recorder = description.exclude_from_recorder
         self._attr_should_poll = description.should_poll
 
+        # Get values from the translation file for the on/off states if a dynamic value set is provided.
+        if self.sensor_dynamic_values is not None:
+            self._attr_translation_key = self.sensor_dynamic_values.value
+
     @property
     def entry_class(self) -> type[BaseSensorEntry]:
         """Return the map entry class that defines this sensor."""
         return self.entity_description.entry_class
+
+    @property
+    def native_value(self) -> Any | None:
+        """Return the raw sensor value."""
+        return self.data_value
 
     @property
     def icon(self) -> str | None:
@@ -105,14 +131,6 @@ class SolArkSensorEntity(SensorEntity, ABC):
         if icon is not None:
             return icon
         return self.entity_description.icon
-
-    @property
-    def native_value(self) -> Any | None:
-        """Return the mapped display value or raw sensor value."""
-        value = self.entry_class.dynamic_native_value(self.data_value)
-        if value is not None:
-            return value
-        return self.data_value
 
     @property
     @abstractmethod
@@ -215,6 +233,7 @@ class SolArkConfigSensor(SolArkStaticValueSensor):
         """Initialize a sensor exposing integration configuration."""
         super().__init__(runtime_data, description)
         self._attr_native_value = runtime_data.name
+        # TODO Possibly remove icon from the list of extra attributes.
         self.extra_state_attributes = ConfigSensor.get_data(runtime_data.config_entry)
 
 
@@ -254,6 +273,13 @@ class SolArkTOU_TimeSensor(SolArkCoordinatorSensor):
         return f"{hours}:{minutes:02d}{suffix}"
 
 
+class SolArkTOU_ChargeSellSensor(SolArkCoordinatorSensor):
+    """Sensor formatting a TOU time value."""
+
+    sensor_dynamic_values = SensorDynamicValueSet.TOU_CHARGE_SELL
+
+
+# TODO - This class might not add any functionality. Check it. Can we use device_type?
 class SolArkDateTimeSensor(SolArkCoordinatorSensor):
     """Sensor formatting a datetime value."""
 
@@ -266,13 +292,35 @@ class SolArkDateTimeSensor(SolArkCoordinatorSensor):
         return dt.strftime("%Y-%m-%d %H:%M:%S")
 
 
+class SolArkGeneratorRelaySensor(SolArkCoordinatorSensor):
+    """Sensor formatting a datetime value."""
+
+    sensor_dynamic_values = SensorDynamicValueSet.GENERATOR_RELAY
+
+
+class SolArkGridRelaySensor(SolArkCoordinatorSensor):
+    """Sensor formatting a datetime value."""
+
+    sensor_dynamic_values = SensorDynamicValueSet.GRID_RELAY
+
+
+class SolArkBatteryMeasurementModeSensor(SolArkCoordinatorSensor):
+    """Sensor formatting a datetime value."""
+
+    sensor_dynamic_values = SensorDynamicValueSet.BATTERY_MEASUREMENT_MODE
+
+
 SENSOR_CLASS_MAP = {
-    SensorClass.STATIC_VALUE: SolArkStaticValueSensor,
     SensorClass.COORDINATOR: SolArkCoordinatorSensor,
+    SensorClass.STATIC_VALUE: SolArkStaticValueSensor,
     SensorClass.METRICS: SolArkMetricsSensor,
     SensorClass.CONFIG: SolArkConfigSensor,
     SensorClass.TOU_TIME: SolArkTOU_TimeSensor,
+    SensorClass.TOU_CHARGE_SELL: SolArkTOU_ChargeSellSensor,
     SensorClass.DATETIME: SolArkDateTimeSensor,
+    SensorClass.GENERATOR_RELAY: SolArkGeneratorRelaySensor,
+    SensorClass.GRID_RELAY: SolArkGridRelaySensor,
+    SensorClass.BATTERY_MEASUREMENT_MODE: SolArkBatteryMeasurementModeSensor,
 }
 
 
