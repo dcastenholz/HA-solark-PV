@@ -1,7 +1,13 @@
-
 import { LitElement, html, css } from "lit";
 import { property, state } from "lit/decorators.js";
+
 import type { HomeAssistant } from "custom-card-helpers";
+
+import {
+  solArkTranslate,
+  type SolArkLocalize,
+  type SolArkTranslationCategory,
+} from "../translation.js";
 
 interface TouPeriod {
   period: number;
@@ -12,19 +18,109 @@ interface TouPeriod {
   charge_sell: number;
 }
 
-interface TouResponse {
+interface TouSettings {
+  enabled: boolean;
   battery_measurement_mode: number;
   periods: TouPeriod[];
 }
 
-const CHARGE_SELL_OPTIONS = [
-  { value: 0, label: "None" },
-  { value: 1, label: "Charge" },
-  { value: 2, label: "Sell" },
-  { value: 3, label: "Charge & Sell" },
-];
+interface TouResponse {
+  periods: TouPeriod[];
+  enabled: boolean;
+  battery_measurement_mode: number;
+  current: TouSettings;
+  draft: TouSettings;
+  is_dirty: boolean;
+  is_saving: boolean;
+}
+
+const CHARGE_SELL_VALUES = [0, 1, 2, 3] as const;
+const BATTERY_MEASUREMENT_MODES = [0, 1, 2] as const;
+
+const LOAD_RETRY_COUNT = 3;
+const LOAD_RETRY_DELAY = 500;
+
+let nextInstanceId = 0;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isTouPeriod(value: unknown): value is TouPeriod {
+  if (!isRecord(value)) return false;
+
+  return (
+    typeof value.period === "number" &&
+    Number.isInteger(value.period) &&
+    typeof value.time === "number" &&
+    Number.isFinite(value.time) &&
+    typeof value.power === "number" &&
+    Number.isFinite(value.power) &&
+    typeof value.voltage === "number" &&
+    Number.isFinite(value.voltage) &&
+    typeof value.soc === "number" &&
+    Number.isFinite(value.soc) &&
+    typeof value.charge_sell === "number" &&
+    Number.isInteger(value.charge_sell) &&
+    CHARGE_SELL_VALUES.some((valid) => valid === value.charge_sell)
+  );
+}
+
+function isTouPeriods(value: unknown): value is TouPeriod[] {
+  return (
+    Array.isArray(value) &&
+    value.length === 6 &&
+    value.every(
+      (period, index) =>
+        isTouPeriod(period) && period.period === index + 1,
+    )
+  );
+}
+
+function isTouSettings(value: unknown): value is TouSettings {
+  if (!isRecord(value)) return false;
+
+  return (
+    typeof value.enabled === "boolean" &&
+    typeof value.battery_measurement_mode === "number" &&
+    BATTERY_MEASUREMENT_MODES.some(
+      (validMode) => validMode === value.battery_measurement_mode,
+    ) &&
+    isTouPeriods(value.periods)
+  );
+}
+
+function isTouResponse(value: unknown): value is TouResponse {
+  if (!isRecord(value)) return false;
+
+  return (
+    typeof value.enabled === "boolean" &&
+    typeof value.battery_measurement_mode === "number" &&
+    BATTERY_MEASUREMENT_MODES.some(
+      (validMode) => validMode === value.battery_measurement_mode,
+    ) &&
+    isTouPeriods(value.periods) &&
+    isTouSettings(value.current) &&
+    isTouSettings(value.draft) &&
+    typeof value.is_dirty === "boolean" &&
+    typeof value.is_saving === "boolean"
+  );
+}
 
 export class SolArkTou extends LitElement {
+  private readonly _instanceId = ++nextInstanceId;
+
+  @state()
+  private _translations: Partial<
+    Record<SolArkTranslationCategory, SolArkLocalize>
+  > = {};
+
+  private _translationLanguage?: string;
+
+  private _requestedConfigEntryId?: string;
+
+  private _loadingRequest = false;
+
   @property({ attribute: false })
   public hass!: HomeAssistant;
 
@@ -55,97 +151,283 @@ export class SolArkTou extends LitElement {
   @state()
   private _rawResponse: unknown = null;
 
-  protected updated(changed: Map<string, unknown>) {
+  protected updated(changed: Map<string, unknown>): void {
     if (
-      (changed.has("hass") || changed.has("configEntryId")) &&
       this.hass &&
-      this.configEntryId
+      this.configEntryId &&
+      changed.has("configEntryId")
+    ) {
+      void this._load();
+    } else if (
+      this.hass &&
+      this.configEntryId &&
+      !this._requestedConfigEntryId &&
+      !this._loadingRequest
     ) {
       void this._load();
     }
+
+    if (
+      changed.has("hass") &&
+      this.hass &&
+      this._translationLanguage !== this.hass.language
+    ) {
+      void this._loadTranslations();
+    }
   }
 
-  private async _load() {
-    if (!this.hass || !this.configEntryId || this._loading) return;
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
 
-    this._loading = true;
-    this._error = undefined;
-    this._diagnostics = "Waiting for WebSocket response...";
-    this._rawResponse = null;
+    console.debug(
+      `[SolArk TOU #${this._instanceId}] Disconnected.`,
+    );
+  }
+
+  private async _loadTranslations(): Promise<void> {
+    if (!this.hass) return;
+
+    const hass = this.hass;
+    const language = hass.language;
 
     try {
-      const response: unknown = await this.hass.callWS({
-        type: "solark/get_tou",
-        entry_id: this.configEntryId,
-      });
+      const [uiPanel, entity] = await Promise.all([
+        hass.loadBackendTranslation("ui_panel", "solark"),
+        hass.loadBackendTranslation("entity", "solark"),
+      ]);
 
-      // Preserve the complete response before validation.
-      this._rawResponse = response;
+      if (this.hass?.language !== language) return;
 
-      const data = response as Record<string, unknown>;
+      this._translations = {
+        ui_panel: uiPanel,
+        entity,
+      };
+
+      this._translationLanguage = language;
+    } catch (error) {
+      console.error(
+        "[SolArk TOU] Could not load translations:",
+        error,
+      );
+    }
+  }
+
+  private _t(
+    category: SolArkTranslationCategory,
+    key: string,
+    fallback: string,
+    values?: Record<string, string | number>,
+  ): string {
+    return solArkTranslate(
+      this._translations[category],
+      category,
+      key,
+      fallback,
+      values,
+    );
+  }
+
+  private async _load(force = false): Promise<void> {
+    if (
+      !this.hass ||
+      !this.configEntryId ||
+      this._loadingRequest
+    ) {
+      return;
+    }
+
+    const hass = this.hass;
+    const configEntryId = this.configEntryId;
+
+    if (
+      !force &&
+      this._requestedConfigEntryId === configEntryId
+    ) {
+      return;
+    }
+
+    this._loadingRequest = true;
+    this._loading = true;
+    this._error = undefined;
+
+    this._diagnostics = JSON.stringify(
+      {
+        instanceId: this._instanceId,
+        configEntryId,
+        status: "Loading",
+        attempts: 0,
+      },
+      null,
+      2,
+    );
+
+    let successful = false;
+
+    try {
+      for (
+        let attempt = 1;
+        attempt <= LOAD_RETRY_COUNT;
+        attempt++
+      ) {
+        if (
+          this.configEntryId !== configEntryId ||
+          !this.isConnected
+        ) {
+          return;
+        }
+
+        try {
+          const response: unknown = await hass.callWS({
+            type: "solark/get_tou",
+            entry_id: configEntryId,
+          });
+
+          if (this.configEntryId !== configEntryId) return;
+
+          this._rawResponse = response;
+
+          this._diagnostics = JSON.stringify(
+            {
+              instanceId: this._instanceId,
+              configEntryId,
+              attempt,
+              responseType: typeof response,
+              response,
+            },
+            null,
+            2,
+          );
+
+          if (!isTouResponse(response)) {
+            if (attempt < LOAD_RETRY_COUNT) {
+              this._diagnostics = JSON.stringify(
+                {
+                  instanceId: this._instanceId,
+                  configEntryId,
+                  attempt,
+                  status: "Incomplete response; retrying",
+                  response,
+                },
+                null,
+                2,
+              );
+
+              await new Promise((resolve) =>
+                window.setTimeout(resolve, LOAD_RETRY_DELAY),
+              );
+
+              continue;
+            }
+
+            throw new Error(
+              "The backend returned incomplete or invalid TOU settings after multiple attempts.",
+            );
+          }
+
+          this._measureMode =
+            response.draft.battery_measurement_mode;
+
+          this._periods = response.current.periods.map(
+            (period) => ({ ...period }),
+          );
+
+          this._draft = response.draft.periods.map(
+            (period) => ({ ...period }),
+          );
+
+          this._requestedConfigEntryId = configEntryId;
+
+          this._diagnostics = JSON.stringify(
+            {
+              instanceId: this._instanceId,
+              configEntryId,
+              status: "Loaded",
+              attempt,
+              enabled: response.current.enabled,
+              battery_measurement_mode:
+                response.current.battery_measurement_mode,
+              is_dirty: response.is_dirty,
+              is_saving: response.is_saving,
+              current_periods: response.current.periods,
+              draft_periods: response.draft.periods,
+            },
+            null,
+            2,
+          );
+
+          successful = true;
+
+          break;
+        } catch (error) {
+          if (this.configEntryId !== configEntryId) return;
+
+          if (attempt === LOAD_RETRY_COUNT) {
+            throw error;
+          }
+
+          this._diagnostics = JSON.stringify(
+            {
+              instanceId: this._instanceId,
+              configEntryId,
+              attempt,
+              status: "WebSocket request failed; retrying",
+              error: String(error),
+            },
+            null,
+            2,
+          );
+
+          await new Promise((resolve) =>
+            window.setTimeout(resolve, LOAD_RETRY_DELAY),
+          );
+        }
+      }
+
+      if (!successful) {
+        throw new Error("Unable to load TOU settings.");
+      }
+
+      console.debug(
+        `[SolArk TOU #${this._instanceId}] Loaded configuration ${configEntryId}.`,
+      );
+    } catch (error) {
+      if (this.configEntryId !== configEntryId) return;
+
+      this._error = this._t(
+        "ui_panel",
+        "solark_tou.load_error",
+        "Could not load TOU settings: {error}",
+        { error: String(error) },
+      );
 
       this._diagnostics = JSON.stringify(
         {
-          configEntryId: this.configEntryId,
-          responseType: typeof response,
-          response,
-          battery_measurement_mode: data?.battery_measurement_mode,
-          battery_measurement_mode_type:
-            typeof data?.battery_measurement_mode,
-          periods: data?.periods,
-          current: data?.current,
-          draft: data?.draft,
-          is_dirty: data?.is_dirty,
-          is_saving: data?.is_saving,
+          instanceId: this._instanceId,
+          configEntryId,
+          status: "Load failed",
+          error: String(error),
+          response: this._rawResponse,
         },
         null,
         2,
       );
 
-      console.log("[SolArk TOU] Complete WebSocket response:", response);
-      console.log(
-        "[SolArk TOU] Battery measurement mode:",
-        data?.battery_measurement_mode,
-        typeof data?.battery_measurement_mode,
+      console.error(
+        `[SolArk TOU #${this._instanceId}] Load failed:`,
+        error,
       );
-
-      if (!Array.isArray(data?.periods)) {
-        throw new Error("TOU periods are missing or invalid.");
-      }
-
-      const periods = data.periods as TouPeriod[];
-
-      if (
-        periods.length !== 6 ||
-        periods.some(
-          (period, index) => period.period !== index + 1,
-        )
-      ) {
-        throw new Error("The backend did not return six valid TOU periods.");
-      }
-
-      const mode = data.battery_measurement_mode;
-
-      if (
-        typeof mode !== "number" ||
-        !Number.isInteger(mode) ||
-        ![0, 1, 2].includes(mode)
-      ) {
-        throw new Error(
-          `Invalid battery measurement mode: ${JSON.stringify(mode)} (type: ${typeof mode})`,
-        );
-      }
-
-      this._measureMode = mode;
-      this._periods = periods.map((period) => ({ ...period }));
-      this._draft = periods.map((period) => ({ ...period }));
-    } catch (error) {
-      this._error = `Could not load TOU settings: ${String(error)}`;
-
-      console.error("[SolArk TOU] Load failed:", error);
-      console.error("[SolArk TOU] Raw response:", this._rawResponse);
     } finally {
+      this._loadingRequest = false;
       this._loading = false;
+
+      if (
+        this.isConnected &&
+        this.hass &&
+        this.configEntryId &&
+        this.configEntryId !== configEntryId
+      ) {
+        void this._load();
+      }
     }
   }
 
@@ -153,7 +435,7 @@ export class SolArkTou extends LitElement {
     periodIndex: number,
     field: keyof Omit<TouPeriod, "period">,
     value: number,
-  ) {
+  ): void {
     this._draft = this._draft.map((period) =>
       period.period === periodIndex
         ? { ...period, [field]: value }
@@ -167,7 +449,7 @@ export class SolArkTou extends LitElement {
     period: number,
     field: keyof Omit<TouPeriod, "period">,
     event: Event,
-  ) {
+  ): void {
     const target = event.currentTarget as HTMLInputElement;
     const value = Number(target.value);
 
@@ -176,9 +458,12 @@ export class SolArkTou extends LitElement {
     }
   }
 
-  private _setTime(period: number, event: Event) {
+  private _setTime(period: number, event: Event): void {
     const target = event.currentTarget as HTMLInputElement;
-    const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(target.value);
+
+    const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(
+      target.value,
+    );
 
     if (!match) return;
 
@@ -218,8 +503,18 @@ export class SolArkTou extends LitElement {
     });
   }
 
-  private async _save() {
-    if (this._draft.length !== 6) return;
+  private async _save(): Promise<void> {
+    if (
+      !this.hass ||
+      !this.configEntryId ||
+      this._draft.length !== 6 ||
+      this._saving ||
+      this._loading
+    ) {
+      return;
+    }
+
+    const configEntryId = this.configEntryId;
 
     this._saving = true;
     this._error = undefined;
@@ -227,62 +522,109 @@ export class SolArkTou extends LitElement {
     try {
       await this.hass.callWS({
         type: "solark/set_tou",
-        entry_id: this.configEntryId,
-        periods: this._draft.map((period) => ({ ...period })),
+        entry_id: configEntryId,
+        periods: this._draft.map((period) => ({
+          ...period,
+        })),
       });
 
-      await this._load();
+      if (this.configEntryId !== configEntryId) return;
+
+      await this._load(true);
     } catch (error) {
-      this._error = `Could not save TOU settings: ${String(error)}`;
+      this._error = this._t(
+        "ui_panel",
+        "solark_tou.save_error",
+        "Could not save TOU settings: {error}",
+        { error: String(error) },
+      );
+
+      console.error(
+        `[SolArk TOU #${this._instanceId}] Save failed:`,
+        error,
+      );
     } finally {
       this._saving = false;
     }
   }
 
-  private async _cancel() {
-    await this._load();
+  private async _cancel(): Promise<void> {
+    if (this._saving || this._loading) return;
+
+    await this._load(true);
   }
 
   protected render() {
     if (this._loading && !this._draft.length) {
-      return html`<div class="message">Loading TOU settings…</div>`;
+      return html`
+        <div class="message">
+          ${this._t(
+        "ui_panel",
+        "solark_tou.loading",
+        "Loading TOU settings…",
+      )}
+        </div>
+      `;
     }
 
     return html`
-      <ha-card header="Time of Use Settings">
+      <ha-card
+        header=${this._t(
+      "ui_panel",
+      "solark_tou.title",
+      "Time of Use Settings",
+    )}
+      >
         <div class="content">
           <div class="mode">
-            Battery measurement:
+            ${this._t(
+      "ui_panel",
+      "solark_tou.battery_measurement",
+      "Battery measurement:",
+    )}
             <strong>
-              ${this._measureMode === 0
-        ? "Voltage"
-        : this._measureMode === 1
-          ? "SOC"
-          : this._measureMode === 2
-            ? "No Battery"
-            : "Unknown"}
+              ${this._t(
+      "entity",
+      `sensor.battery_measurement_mode_values.state.${this._measureMode}`,
+      String(this._measureMode),
+    )}
             </strong>
           </div>
 
           ${this._draft.map(
-              (period) => html`
+      (period) => html`
               <section class="period">
-                <h3>Period ${period.period}</h3>
+                <h3>
+                  ${this._t(
+        "ui_panel",
+        "solark_tou.period",
+        "Period {period}",
+        { period: period.period },
+      )}
+                </h3>
 
                 <div class="fields">
                   <label>
-                    Starting Time
+                    ${this._t(
+        "ui_panel",
+        "solark_tou.starting_time",
+        "Starting Time",
+      )}
                     <input
                       type="time"
                       .value=${this._formatTime(period.time)}
                       .disabled=${this._saving}
                       @change=${(event: Event) =>
-                  this._setTime(period.period, event)}
+          this._setTime(period.period, event)}
                     />
                   </label>
 
                   <label>
-                    Power (W)
+                    ${this._t(
+            "ui_panel",
+            "solark_tou.power",
+            "Power (W)",
+          )}
                     <input
                       type="number"
                       min="0"
@@ -291,14 +633,22 @@ export class SolArkTou extends LitElement {
                       .value=${String(period.power)}
                       .disabled=${this._saving}
                       @change=${(event: Event) =>
-                  this._setNumber(period.period, "power", event)}
+          this._setNumber(
+            period.period,
+            "power",
+            event,
+          )}
                     />
                   </label>
 
                   ${this._measureMode === 0
-                  ? html`
+          ? html`
                         <label>
-                          Voltage (V)
+                          ${this._t(
+            "ui_panel",
+            "solark_tou.voltage",
+            "Voltage (V)",
+          )}
                           <input
                             type="number"
                             min="0"
@@ -307,18 +657,22 @@ export class SolArkTou extends LitElement {
                             .value=${String(period.voltage)}
                             .disabled=${this._saving}
                             @change=${(event: Event) =>
-                      this._setNumber(
-                        period.period,
-                        "voltage",
-                        event,
-                      )}
+              this._setNumber(
+                period.period,
+                "voltage",
+                event,
+              )}
                           />
                         </label>
                       `
-                  : this._measureMode === 1
-                    ? html`
+          : this._measureMode === 1
+            ? html`
                           <label>
-                            SOC (%)
+                            ${this._t(
+              "ui_panel",
+              "solark_tou.soc",
+              "SOC (%)",
+            )}
                             <input
                               type="number"
                               min="0"
@@ -327,64 +681,106 @@ export class SolArkTou extends LitElement {
                               .value=${String(period.soc)}
                               .disabled=${this._saving}
                               @change=${(event: Event) =>
-                        this._setNumber(period.period, "soc", event)}
-                          />
-                        </label>
-                      `
-                    : ""}
+                this._setNumber(
+                  period.period,
+                  "soc",
+                  event,
+                )}
+                            />
+                          </label>
+                        `
+            : ""}
 
                   <label>
-                    Charge / Sell
+                    ${this._t(
+              "ui_panel",
+              "solark_tou.charge_sell",
+              "Charge / Sell",
+            )}
                     <select
-                      .value=${String(period.charge_sell)}
                       .disabled=${this._saving}
                       @change=${(event: Event) =>
-                  this._updatePeriod(
-                    period.period,
-                    "charge_sell",
-                    Number(
-                      (event.currentTarget as HTMLSelectElement).value,
-                    ),
-                  )}
+          this._updatePeriod(
+            period.period,
+            "charge_sell",
+            Number(
+              (event.currentTarget as HTMLSelectElement).value,
+            ),
+          )}
                     >
-                      ${CHARGE_SELL_OPTIONS.map(
-                    (option) => html`
-                          <option value=${option.value}>
-                            ${option.label}
+                      ${CHARGE_SELL_VALUES.map(
+            (value) => html`
+                          <option
+                            value=${value}
+                            .selected=${value === period.charge_sell}
+                          >
+                            ${this._t(
+              "entity",
+              `sensor.tou_charge_sell_values.state.${value}`,
+              String(value),
+            )}
                           </option>
                         `,
-                  )}
+          )}
                     </select>
                   </label>
                 </div>
               </section>
             `,
-            )}
+    )}
 
           ${this._error
-        ? html`<div class="error">${this._error}</div>`
+        ? html`
+                <div class="error">
+                  ${this._error}
+                  <ha-button
+                    .disabled=${this._loading || this._saving}
+                    @click=${() => this._load(true)}
+                  >
+                    ${this._t(
+          "ui_panel",
+          "solark_tou.retry",
+          "Retry",
+        )}
+                  </ha-button>
+                </div>
+              `
         : ""}
 
           <div class="actions">
             <ha-button
-              .disabled=${this._saving || !this._hasChanges()}
+              .disabled=${this._saving || this._loading || !this._hasChanges()}
               @click=${() => this._save()}
             >
-              Save
+              ${this.hass.localize("ui.common.save")}
             </ha-button>
 
             <ha-button
-              .disabled=${this._saving}
+              .disabled=${this._saving || this._loading}
               @click=${() => this._cancel()}
             >
-              Cancel
+              ${this.hass.localize("ui.common.cancel")}
             </ha-button>
           </div>
 
-          <details open>
-            <summary>TOU Diagnostics</summary>
+          <details>
+            <summary>
+              ${this._t(
+          "ui_panel",
+          "solark_tou.diagnostics",
+          "TOU Diagnostics",
+        )}
+            </summary>
+
             <div class="diagnostics">
-              <pre>${this._diagnostics || "No response received yet."}</pre>
+              <pre>
+                ${this._diagnostics ||
+      this._t(
+        "ui_panel",
+        "solark_tou.no_response",
+        "No response received yet.",
+      )}
+              </pre>
             </div>
           </details>
         </div>
@@ -457,6 +853,10 @@ export class SolArkTou extends LitElement {
     }
 
     .error {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
       color: var(--error-color);
       margin-top: 12px;
     }

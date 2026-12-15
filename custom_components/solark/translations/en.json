@@ -126,8 +126,31 @@
           "read_time_of_use_registers": "Read Time of Use Entities",
           "enable_register_writes": "Enable Writing to Registers",
           "enable_extended_data_metrics": "Enable Extended Data Metrics"
+        },
+        "data_description": {
+          "max_registers_per_read": "Maximum number of contiguous Modbus registers.",
+          "read_time_of_use_registers": "Enable collection of TOU register data.",
+          "enable_register_writes": "Allow writing supported inverter registers.",
+          "enable_extended_data_metrics": "Collect additional inverter metrics."
         }
       }
+    }
+  },
+  "ui_panel": {
+    "solark_tou": {
+      "title": "Time of Use Settings",
+      "battery_measurement": "Battery measurement:",
+      "period": "xPeriod {period}",
+      "starting_time": "Starting Time",
+      "power": "Power (W)",
+      "voltage": "Voltage (V)",
+      "soc": "SOC (%)",
+      "charge_sell": "Charge / Sell",
+      "loading": "Loading TOU settings…",
+      "diagnostics": "TOU Diagnostics",
+      "no_response": "No response received yet.",
+      "load_error": "Could not load TOU settings: {error}",
+      "save_error": "Could not save TOU settings: {error}"
     }
   }
 }

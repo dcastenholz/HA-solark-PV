@@ -4,8 +4,6 @@ export type OptionsData = Record<string, OptionValue>;
 export interface OptionDefinition {
   key: string;
   type: "boolean" | "number";
-  label: string;
-  description: string;
   default: OptionValue;
   min?: number;
   max?: number;

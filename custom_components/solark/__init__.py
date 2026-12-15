@@ -6,26 +6,20 @@ from pathlib import Path
 from homeassistant.components import panel_custom
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.typing import ConfigType
 
 # TODO - Only need config_versions if using PBix config.
 from .config.config_versions import ConfigVersions
-from .const import DOMAIN
+from .const import DOMAIN, PLATFORMS
 from .coordinator.coordinator import SolArkCoordinator
 from .data import SolArkData
 from .helpers.entity_description_helper import EntityDescriptionHelper
+from .ui_support.websocket.entity_data import register_commands as register_entity_data_commands
 from .ui_support.websocket.options import register_commands as register_options_commands
 from .ui_support.websocket.tou import register_commands as register_tou_commands
 
 _LOGGER = logging.getLogger(__name__)
-PLATFORMS: list[Platform] = [
-    Platform.BINARY_SENSOR,
-    Platform.SENSOR,
-    Platform.SWITCH,
-    Platform.NUMBER,
-]
 
 # TODO - Complete version logic and delete this
 ALLOW_VERSION_UPDATE: bool = False
@@ -98,6 +92,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     register_options_commands(hass)
     register_tou_commands(hass)
+    register_entity_data_commands(hass)
 
     frontend_path = Path(__file__).parent / "ui"
     javascript_file = frontend_path / "solark-panel.js"

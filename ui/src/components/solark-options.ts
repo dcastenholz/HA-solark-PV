@@ -9,6 +9,10 @@ import type {
   OptionValue,
 } from "../option-types.js";
 
+type SolArkLocalize = Awaited<
+  ReturnType<HomeAssistant["loadBackendTranslation"]>
+>;
+
 export class SolArkOptions extends LitElement {
   @property({ attribute: false })
   public hass!: HomeAssistant;
@@ -34,10 +38,44 @@ export class SolArkOptions extends LitElement {
   @state()
   private _error?: string;
 
+  @state()
+  private _localize?: SolArkLocalize;
+
   protected willUpdate(changed: Map<string, unknown>) {
     if (changed.has("options") && this.options) {
       this._draft = { ...this.options };
     }
+  }
+
+  protected async firstUpdated() {
+    await this._loadTranslations();
+  }
+
+  private async _loadTranslations() {
+    try {
+      this._localize = await this.hass.loadBackendTranslation(
+        "options",
+        "solark",
+      );
+    } catch (err) {
+      console.error("SolArk: Could not load option translations.", err);
+    }
+  }
+
+  private _label(definition: OptionDefinition): string {
+    const key = `component.solark.options.step.init.data.${definition.key}`;
+    const translated = this._localize?.(key);
+
+    return translated && translated !== key
+      ? translated
+      : definition.key;
+  }
+
+  private _description(definition: OptionDefinition): string {
+    const key = `component.solark.options.step.init.data_description.${definition.key}`;
+    const translated = this._localize?.(key);
+
+    return translated && translated !== key ? translated : "";
   }
 
   private _setBoolean(key: string, event: Event) {
@@ -58,6 +96,7 @@ export class SolArkOptions extends LitElement {
 
   private _hasChanges(): boolean {
     if (!this._draft || !this.options) return false;
+
     return this.definitions.some(
       ({ key }) => this._draft?.[key] !== this.options[key],
     );
@@ -66,14 +105,17 @@ export class SolArkOptions extends LitElement {
   private async _save() {
     const original = this.options;
     const draft = this._draft ?? original;
+
     const changedDefinitions = this.definitions.filter(
       ({ key }) => draft[key] !== original[key],
     );
+
     if (!changedDefinitions.length) return;
 
     const missingEntity = changedDefinitions.find(
       ({ key }) => !this.entityIds?.[key],
     );
+
     if (missingEntity) {
       this._error = `The entity for ${missingEntity.key} is not available.`;
       return;
@@ -81,6 +123,7 @@ export class SolArkOptions extends LitElement {
 
     for (const definition of changedDefinitions) {
       const value = draft[definition.key];
+
       if (
         definition.type === "number" &&
         (typeof value !== "number" ||
@@ -88,17 +131,20 @@ export class SolArkOptions extends LitElement {
           (definition.min !== undefined && value < definition.min) ||
           (definition.max !== undefined && value > definition.max))
       ) {
-        this._error = `${definition.label} must be between ${definition.min} and ${definition.max}.`;
+        this._error =
+          `${this._label(definition)} must be between ${definition.min} and ${definition.max}.`;
         return;
       }
     }
 
     this._saving = true;
     this._error = undefined;
+
     try {
       for (const definition of changedDefinitions) {
         const entityId = this.entityIds[definition.key]!;
         const value = draft[definition.key];
+
         if (definition.type === "number") {
           await this.hass.callService("number", "set_value", {
             entity_id: entityId,
@@ -112,9 +158,11 @@ export class SolArkOptions extends LitElement {
           );
         }
       }
+
       await this._refreshOptions();
     } catch (err) {
       this._error = String(err);
+
       // Earlier service calls may have succeeded, so reload actual backend values.
       await this._refreshOptions();
     } finally {
@@ -125,6 +173,7 @@ export class SolArkOptions extends LitElement {
   private async _cancel() {
     this._saving = true;
     this._error = undefined;
+
     try {
       await this._refreshOptions();
     } catch (err) {
@@ -139,9 +188,11 @@ export class SolArkOptions extends LitElement {
       type: "solark/get_options",
       entry_id: this.configEntryId,
     });
+
     this.options = response.options;
     this.definitions = response.definitions;
     this._draft = { ...response.options };
+
     this.dispatchEvent(
       new CustomEvent<OptionsData>("options-updated", {
         detail: response.options,
@@ -157,36 +208,42 @@ export class SolArkOptions extends LitElement {
 
   protected render() {
     return html`
-      <ha-card header="SolArk Configuration">
+      <ha-card header="Configuration Options">
         <div class="content">
           ${this.definitions.map(
-            (definition) => html`
+      (definition) => html`
               <div class="option">
                 <div class="description">
-                  <div class="name">${definition.label}</div>
-                  <div class="secondary">${definition.description}</div>
+                  <div class="name">${this._label(definition)}</div>
+                  <div class="secondary">${this._description(definition)}</div>
                 </div>
+
                 ${definition.type === "boolean"
-                  ? html`<ha-switch
-                      .checked=${this._optionValue(definition.key) ?? false}
-                      .disabled=${this._saving}
-                      @change=${(ev: Event) =>
-                        this._setBoolean(definition.key, ev)}
-                    ></ha-switch>`
-                  : html`<ha-input
-                      type="number"
-                      min=${definition.min}
-                      max=${definition.max}
-                      .value=${String(
-                        this._optionValue(definition.key) ?? definition.default,
-                      )}
-                      .disabled=${this._saving}
-                      @change=${(ev: Event) =>
-                        this._setNumber(definition.key, ev)}
-                    ></ha-input>`}
+          ? html`
+                      <ha-switch
+                        .checked=${this._optionValue(definition.key) ?? false}
+                        .disabled=${this._saving}
+                        @change=${(ev: Event) =>
+              this._setBoolean(definition.key, ev)}
+                      ></ha-switch>
+                    `
+          : html`
+                      <ha-input
+                        type="number"
+                        min=${definition.min}
+                        max=${definition.max}
+                        .value=${String(
+            this._optionValue(definition.key) ??
+            definition.default,
+          )}
+                        .disabled=${this._saving}
+                        @change=${(ev: Event) =>
+              this._setNumber(definition.key, ev)}
+                      ></ha-input>
+                    `}
               </div>
             `,
-          )}
+    )}
 
           ${this._error ? html`<div class="error">${this._error}</div>` : ""}
 
@@ -194,11 +251,16 @@ export class SolArkOptions extends LitElement {
             <ha-button
               .disabled=${this._saving || !this._hasChanges()}
               @click=${() => this._save()}
-            >Save</ha-button>
+            >
+              Save
+            </ha-button>
+
             <ha-button
               .disabled=${this._saving}
               @click=${() => this._cancel()}
-            >Cancel</ha-button>
+            >
+              Cancel
+            </ha-button>
           </div>
         </div>
       </ha-card>

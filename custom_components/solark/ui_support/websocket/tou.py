@@ -170,6 +170,7 @@ async def websocket_set_tou(hass, connection, msg) -> None:
 
     # Only allow the expected message fields.
     allowed_fields = {
+        "id",
         "type",
         "entry_id",
         "periods",

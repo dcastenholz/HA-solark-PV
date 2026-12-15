@@ -43,34 +43,29 @@ CONF_OPTION_READ_TIME_OF_USE_REGISTERS = "read_time_of_use_registers"
 CONF_OPTION_ENABLE_REGISTER_WRITES = "enable_register_writes"
 CONF_OPTION_ENABLE_EXTENDED_DATA_METRICS = "enable_extended_data_metrics"
 
-# User interface config options definitions.
+""" User interface config options definitions.
+
+label and description come from translations file because they are reused in the UI and the config flow.
+"""
 OPTION_DEFINITIONS = (
     {
         "key": CONF_OPTION_READ_TIME_OF_USE_REGISTERS,
         "type": "boolean",
-        "label": "Read time-of-use registers",
-        "description": "Enable collection of TOU register data.",
         "default": False,
     },
     {
         "key": CONF_OPTION_ENABLE_REGISTER_WRITES,
         "type": "boolean",
-        "label": "Enable register writes",
-        "description": "Allow writing supported inverter registers.",
         "default": False,
     },
     {
         "key": CONF_OPTION_ENABLE_EXTENDED_DATA_METRICS,
         "type": "boolean",
-        "label": "Extended data metrics",
-        "description": "Collect additional inverter metrics.",
         "default": False,
     },
     {
         "key": CONF_OPTION_MAX_REGISTERS_PER_READ,
         "type": "number",
-        "label": "Maximum registers per read",
-        "description": "Maximum number of contiguous Modbus registers.",
         "default": MODBUS_MAX_READ_REGISTER_COUNT,
         "min": MIN_MAX_REGISTERS_PER_READ,
         "max": MODBUS_MAX_READ_REGISTER_COUNT,

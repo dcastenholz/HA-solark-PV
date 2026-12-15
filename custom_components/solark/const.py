@@ -1,5 +1,7 @@
 """Constants."""
 
+from homeassistant.const import Platform
+
 DOMAIN = "solark"
 DEFAULT_NAME = "SolArk"
 DEFAULT_HOST = "localhost"
@@ -75,3 +77,10 @@ MODBUS_EXCEPTIONS = {
     0x0C: "Timeout",
     0x0D: "Invalid data type",
 }
+
+PLATFORMS: list[Platform] = [
+    Platform.BINARY_SENSOR,
+    Platform.SENSOR,
+    Platform.SWITCH,
+    Platform.NUMBER,
+]

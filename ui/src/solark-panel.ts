@@ -3,7 +3,9 @@ import { property, state } from "lit/decorators.js";
 import type { HomeAssistant } from "custom-card-helpers";
 import "./components/solark-options.js";
 import "./components/solark-tou.js";
+import "./components/solark-diagnostics.js";
 import type { OptionDefinition, OptionsData, OptionsResponse } from "./option-types.js";
+
 type EntityRegistryEntry = {
   entity_id: string;
   unique_id: string;
@@ -24,7 +26,7 @@ export class SolarkPanel extends LitElement {
   public hass?: HomeAssistant;
 
   @state()
-  private _view: "overview" | "options" | "tou" = "overview";
+  private _view: "overview" | "options" | "tou" | "diagnostics" = "overview";
 
   @state()
   private _entry?: ConfigEntry;
@@ -44,11 +46,20 @@ export class SolarkPanel extends LitElement {
       font-size: 20px;
       font-weight: bold;
     }
+
     nav {
       display: flex;
+      flex-wrap: nowrap;
       gap: 8px;
       padding: 16px 16px 0;
+      overflow-x: auto;
     }
+
+    nav button {
+      flex: 0 0 auto;
+      white-space: nowrap;
+    }
+
     button {
       border: 0;
       border-radius: 4px;
@@ -57,6 +68,7 @@ export class SolarkPanel extends LitElement {
       background: var(--secondary-background-color);
       cursor: pointer;
     }
+
     button[aria-current="page"] {
       color: var(--text-primary-color);
       background: var(--primary-color);
@@ -71,14 +83,18 @@ export class SolarkPanel extends LitElement {
 
   private async _loadEntry() {
     if (!this.hass || this._loadingEntry) return;
+
     this._loadingEntry = true;
+
     try {
       const entries = await this.hass.callWS<ConfigEntry[]>({
         type: "config_entries/get",
         domain: "solark",
       });
+
       if (entries.length === 1 && entries[0].domain === "solark") {
         const entry = entries[0];
+
         const [optionsResponse, entities] = await Promise.all([
           this.hass.callWS<OptionsResponse>({
             type: "solark/get_options",
@@ -88,9 +104,11 @@ export class SolarkPanel extends LitElement {
             type: "config/entity_registry/list",
           }),
         ]);
+
         const entityIds = Object.fromEntries(
           optionsResponse.definitions.map(({ key, type }) => {
             const entityDomain = type === "number" ? "number" : "switch";
+
             const entity = entities.find(
               (candidate) =>
                 candidate.config_entry_id === entry.entry_id &&
@@ -98,9 +116,11 @@ export class SolarkPanel extends LitElement {
                 candidate.unique_id === `${entry.entry_id}_${key}` &&
                 candidate.entity_id.startsWith(`${entityDomain}.`),
             );
+
             return [key, entity?.entity_id ?? null];
           }),
         );
+
         this._entry = {
           ...entry,
           options: optionsResponse.options,
@@ -162,6 +182,13 @@ export class SolarkPanel extends LitElement {
               </button>
             `
         : nothing}
+
+        <button
+          aria-current=${this._view === "diagnostics" ? "page" : nothing}
+          @click=${() => (this._view = "diagnostics")}
+        >
+          Diagnostics
+        </button>
       </nav>
 
       ${this._view === "overview"
@@ -191,13 +218,19 @@ export class SolarkPanel extends LitElement {
               `
             : this._view === "tou" && showTou
               ? html`
-              <solark-tou
-                .hass=${this.hass}
-                .configEntryId=${this._entry.entry_id}
-              ></solark-tou>
-            `
-              : nothing
-
+                  <solark-tou
+                    .hass=${this.hass}
+                    .configEntryId=${this._entry.entry_id}
+                  ></solark-tou>
+                `
+              : this._view === "diagnostics"
+                ? html`
+                    <solark-diagnostics
+                      .hass=${this.hass}
+                      .configEntryId=${this._entry.entry_id}
+                    ></solark-diagnostics>
+                  `
+                : nothing
           : html`
               <div class="banner">
                 ${this._entryError ?? "Loading Sol-Ark settings…"}
