@@ -11,7 +11,11 @@ from .solark_sensor_map import SolArkSensorMap
 class MapEntryGroups:
     """Collections of predefined map entries."""
 
-    ENABLED_BY_DEFAULT_INVERTER_DATA: RegisterCollection = RegisterCollection(ranges=[RegisterRange(SolArkRegisterMap.SN, SolArkRegisterMap.INFO_RATED_POWER)])  # R3 - R16
+    ENABLED_BY_DEFAULT_INVERTER_DATA: RegisterCollection = RegisterCollection(
+        ranges=[
+            RegisterRange(SolArkRegisterMap.SN, SolArkRegisterMap.INFO_RATED_POWER),  # R3 - R16
+        ]
+    )
 
     ENABLED_BY_DEFAULT_CLASSIC = RegisterCollection(
         ranges=[
@@ -46,6 +50,12 @@ class MapEntryGroups:
         SolArkMetricsMap.UPDATE_SUCCESSFUL_COUNT,
         SolArkSensorMap.FAULTMSG,
     ]
+
+    ENABLED_BY_DEFAULT_NEW = RegisterCollection(
+        ranges=[
+            RegisterRange(SolArkRegisterMap.BATT_GEN_CHARGE_START_V, SolArkRegisterMap.BATT_GRID_CHARGE_ENABLED),  # R225 - R232
+        ]
+    )
 
     METRICS_SENSORS: list[MapEntry] = [
         SolArkMetricsMap.UPDATE_ATTEMPT_COUNT,
@@ -92,7 +102,7 @@ class MapEntryGroups:
             # RegisterRange(SolArkRegisterMap.GRIDL1N_V, SolArkRegisterMap.GEN_FREQ),  # R150 - R196
             # RegisterRange(SolArkRegisterMap.BATT_MEASURE_MODE_RAW),  # R213
             # RegisterRange(SolArkRegisterMap.BATT_CHARGE_CURRENT_LIMIT),  # R230
-            RegisterRange(SolArkRegisterMap.GRIDL1N_V, SolArkRegisterMap.BATT_CHARGE_CURRENT_LIMIT),  # R150 - R230
+            RegisterRange(SolArkRegisterMap.GRIDL1N_V, SolArkRegisterMap.BATT_GRID_CHARGE_ENABLED),  # R150 - R232
             RegisterRange(SolArkRegisterMap.TIMEOFUSE_ENABLED_RAW),  # R248
             # TIME_OF_USE_REGISTER_RANGE,  # R250 - R279
             RegisterRange(SolArkRegisterMap.BMS_CHARGING_VOLTAGE, SolArkRegisterMap.BMS_TEMP),  # R312 - R319

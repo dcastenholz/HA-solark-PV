@@ -10,6 +10,7 @@ from ..map.entry.register_entry import (
     BatteryCurrentEntry,
     BatteryVoltageEntry,
     CurrentEntry,
+    EnabledDisabledEntry,
     EnergyEntry,
     EnergyTotalIncreasingEntry,
     FrequencyEntry,
@@ -133,9 +134,20 @@ class SolArkRegisterMap(RegisterMap):
 
     GEN_FREQ = FrequencyEntry(address=196, key="genfreq", name="Generator Relay Frequency")
 
+    BATT_MAX_CHARGE_C = BatteryCurrentEntry(address=210, key="batt_max_charge_c", name="Battery Max Charge Current")
+    BATT_MAX_DISCHARGE_C = BatteryCurrentEntry(address=211, key="batt_max_discharge_c", name="Battery Max Discharge Current")
     BATT_MEASURE_MODE_RAW = RawValueEntry(address=213, key="batt_measure_mode_raw", name="Battery Measurement Mode Raw Value", data_type=DataType.UINT16)
-    # TODO - Add 214 to 232
-    BATT_CHARGE_CURRENT_LIMIT = BatteryCurrentEntry(address=230, key="battery_charge_current_limit", name="Battery Charge Current Limit", data_type=DataType.UINT16)
+
+    # TODO - Add 214 to 224
+
+    BATT_GEN_CHARGE_START_V = BatteryVoltageEntry(address=225, key="battery_gen_charge_start_v", name="Generator Charge Start Voltage")
+    BATT_GEN_CHARGE_START_SOC = SOCEntry(address=226, key="battery_gen_charge_start_soc", name="Generator Charge Start SOC")
+    BATT_GEN_CHARGE_CURRENT_LIMIT = BatteryCurrentEntry(address=227, key="battery_gen_charge_current_limit", name="Generator Charge Current Limit", data_type=DataType.UINT16)
+    BATT_GRID_CHARGE_START_V = BatteryVoltageEntry(address=228, key="battery_grid_charge_start_v", name="Grid Charge Start Voltage")
+    BATT_GRID_CHARGE_START_SOC = SOCEntry(address=229, key="battery_grid_charge_start_soc", name="Grid Charge Start SOC")
+    BATT_GRID_CHARGE_CURRENT_LIMIT = BatteryCurrentEntry(address=230, key="battery_grid_charge_current_limit", name="Grid Charge Current Limit", data_type=DataType.UINT16)
+    BATT_GEN_CHARGE_ENABLED = EnabledDisabledEntry(address=231, key="battery_gen_charge_enabled", name="Generator Charge Enabled")
+    BATT_GRID_CHARGE_ENABLED = EnabledDisabledEntry(address=232, key="battery_grid_charge_enabled", name="Grid Charge Enabled")
 
     # ----------------------------
     # Time of use

@@ -7,13 +7,14 @@ from enum import Enum, auto
 class SensorClass(Enum):
     """Sensor implementation classes."""
 
-    STATIC_VALUE = auto()
+    BATTERY_MEASUREMENT_MODE = auto()
+    CONFIG = auto()
     COORDINATOR = auto()
     DATETIME = auto()
-    TOU_TIME = auto()
-    TOU_CHARGE_SELL = auto()
-    METRICS = auto()
-    CONFIG = auto()
+    ENABLED_DISABLED = auto()
     GENERATOR_RELAY = auto()
     GRID_RELAY = auto()
-    BATTERY_MEASUREMENT_MODE = auto()
+    METRICS = auto()
+    STATIC_VALUE = auto()
+    TOU_CHARGE_SELL = auto()
+    TOU_TIME = auto()

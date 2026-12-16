@@ -483,6 +483,22 @@ class TimeOfUse_TimeEntry(RegisterIntEntry):
 
 
 # ----------------------------
+# Enabled/Disabled
+# ----------------------------
+class EnabledDisabledEntry(RegisterIntEntry):
+    """Register entry for time-of-use time values."""
+
+    DynamicIcon = {
+        0: "mdi:checkbox-blank-circle-outline",
+        1: "mdi:checkbox-marked-circle-outline",
+    }
+
+    DEFAULTS = {
+        "sensor_class": SensorClass.ENABLED_DISABLED,
+    }
+
+
+# ----------------------------
 # Time Of Use Charge/Sell
 # ----------------------------
 class TimeOfUse_ChargeSellEntry(RegisterBitFieldEntry):

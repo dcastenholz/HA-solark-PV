@@ -84,10 +84,11 @@ class SensorDynamicValueSet(Enum):
     which is then used to pull the values from the translation file.
     """
 
-    TOU_CHARGE_SELL = "tou_charge_sell_values"
+    BATTERY_MEASUREMENT_MODE = "battery_measurement_mode_values"
+    ENABLED_DISABLED = "enabled_disabled_values"
     GENERATOR_RELAY = "generator_relay_values"
     GRID_RELAY = "grid_relay_values"
-    BATTERY_MEASUREMENT_MODE = "battery_measurement_mode_values"
+    TOU_CHARGE_SELL = "tou_charge_sell_values"
 
 
 class SolArkSensorEntity(SensorEntity, ABC):
@@ -279,6 +280,12 @@ class SolArkTOU_ChargeSellSensor(SolArkCoordinatorSensor):
     sensor_dynamic_values = SensorDynamicValueSet.TOU_CHARGE_SELL
 
 
+class SolArkEnabledDisabledSensor(SolArkCoordinatorSensor):
+    """Sensor formatting a TOU time value."""
+
+    sensor_dynamic_values = SensorDynamicValueSet.ENABLED_DISABLED
+
+
 # TODO - This class might not add any functionality. Check it. Can we use device_type?
 class SolArkDateTimeSensor(SolArkCoordinatorSensor):
     """Sensor formatting a datetime value."""
@@ -311,16 +318,17 @@ class SolArkBatteryMeasurementModeSensor(SolArkCoordinatorSensor):
 
 
 SENSOR_CLASS_MAP = {
-    SensorClass.COORDINATOR: SolArkCoordinatorSensor,
-    SensorClass.STATIC_VALUE: SolArkStaticValueSensor,
-    SensorClass.METRICS: SolArkMetricsSensor,
+    SensorClass.BATTERY_MEASUREMENT_MODE: SolArkBatteryMeasurementModeSensor,
     SensorClass.CONFIG: SolArkConfigSensor,
-    SensorClass.TOU_TIME: SolArkTOU_TimeSensor,
-    SensorClass.TOU_CHARGE_SELL: SolArkTOU_ChargeSellSensor,
+    SensorClass.COORDINATOR: SolArkCoordinatorSensor,
     SensorClass.DATETIME: SolArkDateTimeSensor,
+    SensorClass.ENABLED_DISABLED: SolArkEnabledDisabledSensor,
     SensorClass.GENERATOR_RELAY: SolArkGeneratorRelaySensor,
     SensorClass.GRID_RELAY: SolArkGridRelaySensor,
-    SensorClass.BATTERY_MEASUREMENT_MODE: SolArkBatteryMeasurementModeSensor,
+    SensorClass.METRICS: SolArkMetricsSensor,
+    SensorClass.STATIC_VALUE: SolArkStaticValueSensor,
+    SensorClass.TOU_CHARGE_SELL: SolArkTOU_ChargeSellSensor,
+    SensorClass.TOU_TIME: SolArkTOU_TimeSensor,
 }
 
 

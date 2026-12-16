@@ -32,3 +32,4 @@ class EntityDescriptionHelper:
         EntityDescriptionHelper._set_entity_registry_enabled_default(MapEntryGroups.ENABLED_BY_DEFAULT_INVERTER_DATA, True)
         EntityDescriptionHelper._set_entity_registry_enabled_default(MapEntryGroups.ENABLED_BY_DEFAULT_CLASSIC, True)
         EntityDescriptionHelper._set_entity_registry_enabled_default(MapEntryGroups.ENABLED_BY_DEFAULT_CLASSIC_NON_REGISTERS, True)
+        EntityDescriptionHelper._set_entity_registry_enabled_default(MapEntryGroups.ENABLED_BY_DEFAULT_NEW, True)

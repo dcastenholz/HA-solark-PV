@@ -78,6 +78,13 @@
           "2": "No Battery"
         }
       },
+      "enabled_disabled_values": {
+        "name": "Status",
+        "state": {
+          "0": "Disabled",
+          "1": "Enabled"
+        }
+      },
       "generator_relay_values": {
         "state": {
           "0": "Open",
@@ -140,7 +147,7 @@
     "solark_tou": {
       "title": "Time of Use Settings",
       "battery_measurement": "Battery measurement:",
-      "period": "xPeriod {period}",
+      "period": "Period {period}",
       "starting_time": "Starting Time",
       "power": "Power (W)",
       "voltage": "Voltage (V)",
