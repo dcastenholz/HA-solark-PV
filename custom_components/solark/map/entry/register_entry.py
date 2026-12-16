@@ -159,7 +159,7 @@ class RegisterFloatEntry(RegisterNumericEntry[float]):
         return self._sensor_value
 
     @sensor_value.setter
-    def sensor_value(self: Self, value: int) -> None:
+    def sensor_value(self: Self, value: float) -> None:
         """Set the scaled and offset sensor value from a raw register value."""
         self._sensor_value = (value - self.offset) * self.scale
 
