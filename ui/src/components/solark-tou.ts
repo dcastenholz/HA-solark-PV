@@ -20,6 +20,7 @@ import type {
   TouPeriodChange,
 } from "../types/tou.js";
 
+import { solarkStyles } from "../styles/solark.styles.js";
 import { solArkTouStyles } from "../styles/solark-tou.styles.js";
 
 import "./solark-tou-period.js";
@@ -560,7 +561,7 @@ export class SolArkTou extends LitElement {
     `;
   }
 
-  static styles = solArkTouStyles;
+  static styles = [solarkStyles, solArkTouStyles];
 }
 
 if (!customElements.get("solark-tou")) {

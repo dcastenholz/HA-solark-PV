@@ -1,9 +1,10 @@
-import { LitElement, html, css, nothing } from "lit";
+import { LitElement, html, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
 import type { HomeAssistant } from "custom-card-helpers";
 import "./components/solark-options.js";
 import "./components/solark-tou.js";
 import "./components/solark-diagnostics.js";
+import { solarkStyles } from "./styles/solark.styles.js";
 import type { OptionDefinition, OptionsData, OptionsResponse } from "./option-types.js";
 
 type EntityRegistryEntry = {
@@ -36,44 +37,7 @@ export class SolarkPanel extends LitElement {
 
   private _loadingEntry = false;
 
-  static styles = css`
-    .banner {
-      padding: 24px;
-      margin: 16px;
-      background: var(--primary-color);
-      color: white;
-      border-radius: 8px;
-      font-size: 20px;
-      font-weight: bold;
-    }
-
-    nav {
-      display: flex;
-      flex-wrap: nowrap;
-      gap: 8px;
-      padding: 16px 16px 0;
-      overflow-x: auto;
-    }
-
-    nav button {
-      flex: 0 0 auto;
-      white-space: nowrap;
-    }
-
-    button {
-      border: 0;
-      border-radius: 4px;
-      padding: 10px 16px;
-      color: var(--primary-text-color);
-      background: var(--secondary-background-color);
-      cursor: pointer;
-    }
-
-    button[aria-current="page"] {
-      color: var(--text-primary-color);
-      background: var(--primary-color);
-    }
-  `;
+  static styles = solarkStyles;
 
   protected updated(changed: Map<string, unknown>) {
     if (changed.has("hass") && this.hass && !this._entry && !this._entryError) {
@@ -225,11 +189,6 @@ export class SolarkPanel extends LitElement {
                 `
               : this._view === "diagnostics"
                 ? html`
-                    <solark-tou-diagnostics
-                      .hass=${this.hass}
-                      .entryId=${this._entry.entry_id}
-                      title="Time of Use Diagnostics"
-                    ></solark-tou-diagnostics>
                     <solark-diagnostics
                       .hass=${this.hass}
                       .configEntryId=${this._entry.entry_id}

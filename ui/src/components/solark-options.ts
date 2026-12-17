@@ -2,6 +2,8 @@ import { LitElement, css, html } from "lit";
 import { property, state } from "lit/decorators.js";
 
 import type { HomeAssistant } from "custom-card-helpers";
+import { solarkStyles } from "../styles/solark.styles.js";
+
 import type {
   OptionDefinition,
   OptionsData,
@@ -215,7 +217,9 @@ export class SolArkOptions extends LitElement {
               <div class="option">
                 <div class="description">
                   <div class="name">${this._label(definition)}</div>
-                  <div class="secondary">${this._description(definition)}</div>
+                  <div class="secondary">
+                    ${this._description(definition)}
+                  </div>
                 </div>
 
                 ${definition.type === "boolean"
@@ -245,7 +249,11 @@ export class SolArkOptions extends LitElement {
             `,
     )}
 
-          ${this._error ? html`<div class="error">${this._error}</div>` : ""}
+          ${this._error
+        ? html`
+                <div class="error">${this._error}</div>
+              `
+        : ""}
 
           <div class="actions">
             <ha-button
@@ -267,55 +275,49 @@ export class SolArkOptions extends LitElement {
     `;
   }
 
-  static styles = css`
-    ha-card {
-      height: 100%;
-    }
+  static styles = [
+    solarkStyles,
+    css`
+      .option {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 14px 0;
+        border-bottom: 1px solid var(--divider-color);
+      }
 
-    .content {
-      padding: 16px;
-    }
+      .description {
+        flex: 1;
+      }
 
-    .option {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      padding: 14px 0;
-      border-bottom: 1px solid var(--divider-color);
-    }
+      .name {
+        font-weight: 500;
+        color: var(--primary-text-color);
+      }
 
-    .description {
-      flex: 1;
-    }
+      .secondary {
+        font-size: 12px;
+        color: var(--secondary-text-color);
+        margin-top: 4px;
+      }
 
-    .name {
-      font-weight: 500;
-      color: var(--primary-text-color);
-    }
+      ha-input {
+        width: 100px;
+      }
 
-    .secondary {
-      font-size: 12px;
-      color: var(--secondary-text-color);
-      margin-top: 4px;
-    }
+      .actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        padding-top: 16px;
+      }
 
-    ha-input {
-      width: 100px;
-    }
-
-    .actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-      padding-top: 16px;
-    }
-
-    .error {
-      color: var(--error-color);
-      margin-top: 12px;
-    }
-  `;
+      .error {
+        margin-top: 12px;
+      }
+    `,
+  ];
 }
 
 if (!customElements.get("solark-options")) {
