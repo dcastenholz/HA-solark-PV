@@ -1,8 +1,7 @@
-import { LitElement, css, html } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
 
 import type { HomeAssistant } from "custom-card-helpers";
-import { solarkStyles } from "../styles/solark.styles.js";
 
 import type {
   OptionDefinition,
@@ -64,44 +63,83 @@ export class SolArkOptions extends LitElement {
     }
   }
 
-  private _label(definition: OptionDefinition): string {
-    const key = `component.solark.options.step.init.data.${definition.key}`;
-    const translated = this._localize?.(key);
+  private _translate(
+    definition: OptionDefinition,
+    translationType: "data" | "data_description",
+  ): string {
+    const key =
+      `component.solark.options.step.init.${translationType}.${definition.key}`;
 
-    return translated && translated !== key
-      ? translated
-      : definition.key;
-  }
-
-  private _description(definition: OptionDefinition): string {
-    const key = `component.solark.options.step.init.data_description.${definition.key}`;
     const translated = this._localize?.(key);
 
     return translated && translated !== key ? translated : "";
   }
 
-  private _setBoolean(key: string, event: Event) {
-    const target = event.currentTarget as HTMLInputElement;
-    this._setOption(key, target.checked);
+  private _label(definition: OptionDefinition): string {
+    return this._translate(definition, "data") || definition.key;
   }
 
-  private _setNumber(key: string, event: Event) {
-    const target = event.currentTarget as HTMLInputElement;
-    const value = Number(target.value);
-    if (Number.isFinite(value)) this._setOption(key, value);
+  private _description(definition: OptionDefinition): string {
+    return this._translate(definition, "data_description");
   }
 
-  private _setOption(key: string, value: OptionValue) {
-    this._draft = { ...(this._draft ?? this.options), [key]: value };
+  private _setOption(key: string, event: Event) {
+    const target = event.currentTarget as HTMLInputElement;
+    const definition = this.definitions.find((item) => item.key === key);
+
+    if (!definition) return;
+
+    let value: OptionValue;
+
+    if (definition.type === "boolean") {
+      value = (target as unknown as { checked: boolean }).checked;
+    } else {
+      if (target.value === "") return;
+
+      const number = Number(target.value);
+
+      if (!Number.isFinite(number)) return;
+
+      value = number;
+    }
+
+    this._draft = {
+      ...(this._draft ?? this.options),
+      [key]: value,
+    };
+
     this._error = undefined;
   }
 
   private _hasChanges(): boolean {
-    if (!this._draft || !this.options) return false;
-
     return this.definitions.some(
-      ({ key }) => this._draft?.[key] !== this.options[key],
+      ({ key }) => this._draft?.[key] !== this.options?.[key],
     );
+  }
+
+  private _validate(
+    definitions: OptionDefinition[],
+    draft: OptionsData,
+  ): boolean {
+    for (const definition of definitions) {
+      const value = draft[definition.key];
+
+      if (definition.type !== "number") continue;
+
+      if (
+        typeof value !== "number" ||
+        !Number.isInteger(value) ||
+        (definition.min !== undefined && value < definition.min) ||
+        (definition.max !== undefined && value > definition.max)
+      ) {
+        this._error =
+          `${this._label(definition)} must be between ${definition.min} and ${definition.max}.`;
+
+        return false;
+      }
+    }
+
+    return true;
   }
 
   private async _save() {
@@ -123,21 +161,7 @@ export class SolArkOptions extends LitElement {
       return;
     }
 
-    for (const definition of changedDefinitions) {
-      const value = draft[definition.key];
-
-      if (
-        definition.type === "number" &&
-        (typeof value !== "number" ||
-          !Number.isInteger(value) ||
-          (definition.min !== undefined && value < definition.min) ||
-          (definition.max !== undefined && value > definition.max))
-      ) {
-        this._error =
-          `${this._label(definition)} must be between ${definition.min} and ${definition.max}.`;
-        return;
-      }
-    }
+    if (!this._validate(changedDefinitions, draft)) return;
 
     this._saving = true;
     this._error = undefined;
@@ -162,24 +186,18 @@ export class SolArkOptions extends LitElement {
       }
 
       await this._refreshOptions();
+
+      this.dispatchEvent(
+        new CustomEvent("options-saved", {
+          bubbles: true,
+          composed: true,
+        }),
+      );
     } catch (err) {
       this._error = String(err);
 
-      // Earlier service calls may have succeeded, so reload actual backend values.
+      // Some service calls may have succeeded.
       await this._refreshOptions();
-    } finally {
-      this._saving = false;
-    }
-  }
-
-  private async _cancel() {
-    this._saving = true;
-    this._error = undefined;
-
-    try {
-      await this._refreshOptions();
-    } catch (err) {
-      this._error = `Could not reload saved options: ${String(err)}`;
     } finally {
       this._saving = false;
     }
@@ -210,114 +228,131 @@ export class SolArkOptions extends LitElement {
 
   protected render() {
     return html`
-      <ha-card header="Configuration Options">
-        <div class="content">
-          ${this.definitions.map(
-      (definition) => html`
-              <div class="option">
-                <div class="description">
-                  <div class="name">${this._label(definition)}</div>
+      <div class="content">
+        ${this.definitions.map((definition) =>
+      definition.type === "boolean"
+        ? html`
+                <div class="boolean-option">
+                  <div class="description">
+                    <div class="name">${this._label(definition)}</div>
+                    <div class="secondary">
+                      ${this._description(definition)}
+                    </div>
+                  </div>
+
+                  <ha-switch
+                    .checked=${this._optionValue(definition.key) ?? false}
+                    .disabled=${this._saving}
+                    @change=${(ev: Event) =>
+            this._setOption(definition.key, ev)}
+                  ></ha-switch>
+                </div>
+              `
+        : html`
+                <div class="number-option">
+                  <ha-input
+                    type="number"
+                    .label=${this._label(definition)}
+                    .min=${definition.min}
+                    .max=${definition.max}
+                    .value=${String(
+          this._optionValue(definition.key) ??
+          definition.default,
+        )}
+                    .disabled=${this._saving}
+                    @change=${(ev: Event) =>
+            this._setOption(definition.key, ev)}
+                  ></ha-input>
                   <div class="secondary">
                     ${this._description(definition)}
                   </div>
                 </div>
-
-                ${definition.type === "boolean"
-          ? html`
-                      <ha-switch
-                        .checked=${this._optionValue(definition.key) ?? false}
-                        .disabled=${this._saving}
-                        @change=${(ev: Event) =>
-              this._setBoolean(definition.key, ev)}
-                      ></ha-switch>
-                    `
-          : html`
-                      <ha-input
-                        type="number"
-                        min=${definition.min}
-                        max=${definition.max}
-                        .value=${String(
-            this._optionValue(definition.key) ??
-            definition.default,
-          )}
-                        .disabled=${this._saving}
-                        @change=${(ev: Event) =>
-              this._setNumber(definition.key, ev)}
-                      ></ha-input>
-                    `}
-              </div>
-            `,
+              `,
     )}
 
-          ${this._error
-        ? html`
-                <div class="error">${this._error}</div>
-              `
-        : ""}
+        ${this._error
+        ? html`<div class="error">${this._error}</div>`
+        : nothing}
 
-          <div class="actions">
-            <ha-button
-              .disabled=${this._saving || !this._hasChanges()}
-              @click=${() => this._save()}
-            >
-              Save
-            </ha-button>
-
-            <ha-button
-              .disabled=${this._saving}
-              @click=${() => this._cancel()}
-            >
-              Cancel
-            </ha-button>
-          </div>
+        <div class="actions">
+          <ha-button
+            appearance="filled"
+            .disabled=${this._saving || !this._hasChanges()}
+            @click=${this._save}
+          >
+            Submit
+          </ha-button>
         </div>
-      </ha-card>
+      </div>
     `;
   }
 
-  static styles = [
-    solarkStyles,
-    css`
-      .option {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-        padding: 14px 0;
-        border-bottom: 1px solid var(--divider-color);
-      }
+  static styles = css`
+    :host {
+      display: block;
+    }
 
-      .description {
-        flex: 1;
-      }
+    .content {
+      display: flex;
+      flex-direction: column;
+    }
 
-      .name {
-        font-weight: 500;
-        color: var(--primary-text-color);
-      }
+    .boolean-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      min-height: 80px;
+    }
 
-      .secondary {
-        font-size: 12px;
-        color: var(--secondary-text-color);
-        margin-top: 4px;
-      }
+    .description {
+      flex: 1;
+      min-width: 0;
+    }
 
-      ha-input {
-        width: 100px;
-      }
+    .name {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--primary-text-color);
+    }
 
-      .actions {
-        display: flex;
-        justify-content: flex-end;
-        gap: 8px;
-        padding-top: 16px;
-      }
+    .secondary {
+      font-size: 12px;
+      color: var(--secondary-text-color);
+      margin-top: 8px;
+      line-height: 1.4;
+    }
 
-      .error {
-        margin-top: 12px;
-      }
-    `,
-  ];
+    ha-switch {
+      flex-shrink: 0;
+    }
+
+    .number-option {
+      display: flex;
+      flex-direction: column;
+      margin-top: 16px;
+    }
+
+    ha-input {
+      width: 100%;
+    }
+
+    .number-option .secondary {
+      margin: 4px 12px 0;
+    }
+
+    .actions {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 40px;
+    }
+
+    .error {
+      color: var(--error-color);
+      margin-top: 16px;
+      font-size: 14px;
+    }
+  `;
 }
 
 if (!customElements.get("solark-options")) {
