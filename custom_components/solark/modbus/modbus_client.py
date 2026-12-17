@@ -18,6 +18,7 @@ from pymodbus.exceptions import ConnectionException, ModbusException, ModbusIOEx
 
 from ..config.config_connection_type import ConnectionType
 from ..const import MODBUS_MAX_READ_REGISTER_COUNT
+from ..helpers.set_bit_values import SetBitValues
 from ..map.entry.map_entry_data_type import DataType
 from ..map.entry.register_entry import RegisterNumericEntry, StringEntry
 from ..map.entry.register_map_entry import RegisterMapEntry
@@ -77,77 +78,6 @@ class SolArkModbusClient:
 
         self._connected = True
 
-    # def read_modbus_inverter_data(self) -> bool:
-    #     """Read the static inverter data from the inverter and store the results in the register map."""
-
-    #     # TODO - Move this to a static data list and read once and save values.
-    #     self._process_register_range(RegisterRange(self._register_map.SN, self._register_map.INFO_RATED_POWER))  # R5 - R16
-
-    #     if self._register_map.is_error():
-    #         _LOGGER.error("Reading inverter data failed!")
-
-    #     return not self._register_map.is_error()
-
-    # def read_modbus_realtime_data(self) -> bool:
-    #     """Read the real-time data from the inverter and store the results in the register map."""
-    #     self._process_register_range(self._register_map.INFO_MPPT_PHASE_COUNTS_RAW, self._register_map.SYSTEM_TIME_MS_RAW)  # R18 - R24
-
-    #     # self._process_register_range(self.register_map.DAILYINV_E, self.register_map.GRIDFREQ)  # R60 - R79
-    #     # self._process_register_range(self.register_map.DAILYLOAD_E, self.register_map.ACHSTempC)  # R84 - R91
-
-    #     self._process_register_range(self._register_map.DAILYINV_E, self._register_map.ACHSTempC)  # R60 - R91
-
-    #     # self._process_register_range(self._register_map.TOTALINV_E, self._register_map.DAILYPV_E)  # R96 - R108
-    #     # self._process_register_range(self._register_map.PV1_V, self._register_map.PV3_C)  # R109 - R114
-
-    #     self._process_register_range(self._register_map.TOTALINV_E, self._register_map.PV3_C)  # R96 - R114
-
-    #     # self._process_register_range(self._register_map.GRIDL1N_V, self._register_map.GRIDLMTL1_P)  # R150 - R170
-    #     # self._process_register_range(self._register_map.GRIDLMTL2_P, self._register_map.PV3_P)  # R171 - R188
-    #     # self._process_register_range(self._register_map.BATT_P, self._register_map.GEN_FREQ)  # R190 - R196
-
-    #     # self._process_register_range(self._register_map.GRIDL1N_V, self._register_map.GRID_RLY)  # R150 - R194
-    #     # self._process_register_range(self._register_map.GEN_RLY_RAW)  # R195
-    #     # self._process_register_range(self._register_map.GEN_FREQ)  # R196
-
-    #     self._process_register_range(self._register_map.GRIDL1N_V, self._register_map.GEN_FREQ)  # R150 - R196
-
-    #     self._process_register_range(self._register_map.BATT_MEASURE_MODE_RAW)  # R213
-    #     self._process_register_range(self._register_map.BATT_CHARGE_CURRENT_LIMIT)  # R230
-
-    #     self._process_register_range(self._register_map.TIMEOFUSE_ENABLED_RAW, self._register_map.TIMEOFUSE_6_CHARGE_SELL)  # R248 - R279
-
-    #     self._process_register_range(self._register_map.BMS_CHARGING_VOLTAGE, self._register_map.BMS_TEMP)  # R312 - R319
-
-    #     return not self._register_map.is_error()
-
-    # def read_modbus_realtime_data(self) -> bool:
-    #     """Read the real-time data from the inverter and store the results in the register map."""
-
-    #     for register_range in BaseEntryList.READ_REALTIME_REGISTER_COLLECTION.get_read_ranges(self.max_registers_per_read):
-    #         self._process_register_range(register_range)
-
-    #         if self._register_map.is_error():
-    #             return False
-
-    #     return not self._register_map.is_error()
-
-    # TODO - Remove if unused.
-    # def read_register_entry(self, entry: BaseRegisterEntry) -> dict[str, SensorValue]:
-    #     """Read one register-map entry and return its processed value."""
-    #     self._register_map.init()
-    #     self._process_register_range(RegisterRange(entry))
-
-    #     if self._register_map.is_error() or entry.sensor_value is None:
-    #         return {}
-
-    #     entry.process_sensor_value(self._register_map.runtime_data)
-
-    #     if entry.sensor_value is None:
-    #         return {}
-
-    #     return {entry.key: entry.sensor_value}
-
     def read_register_collection(self, register_collection: RegisterCollection, enabled_entries: list[RegisterMapEntry]) -> bool:
         """Read the real-time data from the inverter and store the results in the register map."""
 
@@ -194,46 +124,6 @@ class SolArkModbusClient:
             self._decode_register_map_entries(decoder, entries)
 
         return not self._register_map.is_error()
-
-    # def _process_register_range(self, register_range: RegisterRange) -> None:
-    #     """Read holding registers in configured-size chunks and decode the range."""
-
-    #     start_register = register_range.start
-    #     finish_register = register_range.finish
-
-    #     register_count = finish_register.address + finish_register.register_length - start_register.address
-
-    #     if register_count < MIN_MAX_REGISTERS_PER_READ or register_count > MAX_READ_REGISTER_COUNT:
-    #         raise ValueError(f"Register count must be between {MIN_MAX_REGISTERS_PER_READ} and {MAX_READ_REGISTER_COUNT}")
-
-    #     max_registers_per_read = max(MIN_MAX_REGISTERS_PER_READ, min(int(self.max_registers_per_read), MAX_READ_REGISTER_COUNT))
-    #     last_address = start_register.address + register_count - 1
-    #     registers: list[int] = []
-
-    #     with self._lock:
-    #         for address in range(start_register.address, last_address + 1, max_registers_per_read):
-    #             count = min(max_registers_per_read, last_address - address + 1)
-
-    #             response = self._read_holding_registers(address=address, count=count)
-    #             if response.is_error:
-    #                 _LOGGER.error("Processing registers %d-%d failed!", address, address + count - 1)
-    #                 self._register_map.set_error()
-    #                 return
-
-    #             registers.extend(response.registers)
-
-    #         try:
-    #             decoder = BinaryPayloadDecoder(registers)
-    #             entries = self._register_map.entries_register_read_in_range(start_register, finish_register)
-    #             self._decode_register_map_entries(decoder, entries)
-    #         except Exception as exc:
-    #             _LOGGER.exception(
-    #                 "Unexpected error decoding registers %d-%d: %s",
-    #                 start_register.address,
-    #                 last_address,
-    #                 exc,
-    #             )
-    #             self._register_map.set_error()
 
     def _decode_register_map_entries(self, decoder: BinaryPayloadDecoder, entries: Iterator[RegisterMapEntry]) -> None:
         """Decode the Modbus response registers and update the register map entries with the decoded values."""
@@ -346,6 +236,34 @@ class SolArkModbusClient:
                 _LOGGER.error("Failed to write to registers starting at %d. Modbus error: %s.", address, err)
 
             return response
+
+    def write_register_bits(self, address: int, bit_values: SetBitValues) -> ModbusResponse:
+        """Read a register, update the specified bits, and write the result."""
+        with self._lock:
+            response = self._read_holding_registers(address, count=1)
+
+            if response.is_error:
+                return response
+
+            if not response.registers:
+                return ModbusResponseError(ModbusDecodeError(f"No register value returned for address {address}."))
+
+            current_value = response.registers[0]
+            new_value = bit_values.apply(current_value)
+
+            if new_value == current_value:
+                _LOGGER.debug("Register %d already contains the requested bit values.", address)
+                return response
+
+            _LOGGER.debug(
+                "Updating register %d: current=0x%04X, new=0x%04X, mask=0x%04X",
+                address,
+                current_value,
+                new_value,
+                bit_values.bitmask,
+            )
+
+        return self.write_register(address, new_value)
 
     def write_register(self, address: int, value: int) -> ModbusResponse:
         """Writes a single register to the inverter via Modbus.

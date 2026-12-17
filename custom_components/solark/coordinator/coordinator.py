@@ -326,9 +326,6 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
             map_processor = CoordinatorMapProcessor(self._runtime_data)
             await self.hass.async_add_executor_job(map_processor.post_process)
 
-            # Update the Time of Use configuration model.
-            # self._runtime_data.tou.refresh_current_from_registers()
-
             # Collect only the TOU entities.
             tou_keys = {entry.key for entry in MapEntryGroups.TIME_OF_USE_REGISTER_COLLECTION}
 

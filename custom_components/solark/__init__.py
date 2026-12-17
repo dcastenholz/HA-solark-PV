@@ -17,6 +17,7 @@ from .data import SolArkData
 from .helpers.entity_description_helper import EntityDescriptionHelper
 from .ui_support.websocket.entity_data import register_commands as register_entity_data_commands
 from .ui_support.websocket.options import register_commands as register_options_commands
+from .ui_support.websocket.time_of_use import register_commands as register_time_of_use_commands
 from .ui_support.websocket.tou import register_commands as register_tou_commands
 
 _LOGGER = logging.getLogger(__name__)
@@ -93,6 +94,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     register_options_commands(hass)
     register_tou_commands(hass)
     register_entity_data_commands(hass)
+    register_time_of_use_commands(hass)
 
     frontend_path = Path(__file__).parent / "ui"
     javascript_file = frontend_path / "solark-panel.js"

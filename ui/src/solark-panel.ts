@@ -225,6 +225,11 @@ export class SolarkPanel extends LitElement {
                 `
               : this._view === "diagnostics"
                 ? html`
+                    <solark-tou-diagnostics
+                      .hass=${this.hass}
+                      .entryId=${this._entry.entry_id}
+                      title="Time of Use Diagnostics"
+                    ></solark-tou-diagnostics>
                     <solark-diagnostics
                       .hass=${this.hass}
                       .configEntryId=${this._entry.entry_id}

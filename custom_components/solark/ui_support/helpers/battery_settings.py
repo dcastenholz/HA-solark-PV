@@ -1,0 +1,81 @@
+"""Battery settings data model."""
+
+from dataclasses import dataclass
+from math import isfinite
+from typing import Self
+
+from ...maps.solark_register_map import SolArkRegisterMap
+from ...maps.solark_sensor_map import SolArkSensorMap
+from .require import require_float, require_int
+
+
+@dataclass(frozen=True, slots=True)
+class BatterySettings:
+    """Represent battery specifications used by Time of Use settings."""
+
+    battery_measurement_mode: int
+    max_charge_current: int
+    max_discharge_current: int
+    nominal_voltage: float
+
+    @property
+    def max_charge_power(self) -> int:
+        """Return the maximum permitted battery charging power in watts."""
+        return int(self.max_charge_current * self.nominal_voltage) // 10 * 10
+
+    @property
+    def max_sell_power(self) -> int:
+        """Return the maximum permitted battery selling power in watts."""
+        return int(self.max_discharge_current * self.nominal_voltage) // 10 * 10
+
+    def __post_init__(self) -> None:
+        """Validate battery specifications."""
+        if isinstance(self.battery_measurement_mode, bool) or not isinstance(self.battery_measurement_mode, int):
+            raise TypeError("Battery measurement mode must be an integer.")
+
+        if isinstance(self.max_charge_current, bool) or not isinstance(self.max_charge_current, int):
+            raise TypeError("Maximum battery charge current must be an integer.")
+
+        if isinstance(self.max_discharge_current, bool) or not isinstance(self.max_discharge_current, int):
+            raise TypeError("Maximum battery discharge current must be an integer.")
+
+        if isinstance(self.nominal_voltage, bool) or not isinstance(self.nominal_voltage, (int, float)):
+            raise TypeError("Nominal battery voltage must be numeric.")
+
+        if self.max_charge_current < 0:
+            raise ValueError("Maximum battery charge current cannot be negative.")
+
+        if self.max_discharge_current < 0:
+            raise ValueError("Maximum battery discharge current cannot be negative.")
+
+        if not isfinite(self.nominal_voltage) or self.nominal_voltage <= 0:
+            raise ValueError("Nominal battery voltage must be finite and greater than zero.")
+
+    def serialize(self) -> dict[str, int]:
+        """Serialize the calculated battery power limits."""
+        return {
+            "max_charge_power": self.max_charge_power,
+            "max_sell_power": self.max_sell_power,
+        }
+
+    @classmethod
+    def from_register_map(cls) -> Self:
+        """Construct BatterySettings from current sensor and register values."""
+        return cls(
+            battery_measurement_mode=require_int(
+                "battery_measurement_mode",
+                SolArkSensorMap.BATT_MEASURE_MODE.sensor_value,
+            ),
+            max_charge_current=require_int(
+                "max_charge_current",
+                SolArkRegisterMap.BATT_MAX_CHARGE_C.sensor_value,
+            ),
+            max_discharge_current=require_int(
+                "max_discharge_current",
+                SolArkRegisterMap.BATT_MAX_DISCHARGE_C.sensor_value,
+            ),
+            nominal_voltage=require_float(
+                "nominal_voltage",
+                SolArkRegisterMap.BATT_V.sensor_value,
+            ),
+        )

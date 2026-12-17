@@ -1,7 +1,9 @@
 """Time of Use support classes."""
 
+from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import asdict, dataclass, field
+import math
 from typing import Literal
 
 from ..data import SolArkData
@@ -32,7 +34,7 @@ class TimeOfUsePeriodValues:
     """Values for a single Time of Use period."""
 
     time: int | None = None
-    power: int | float | None = None
+    power: int | None = None
     voltage: float | None = None
     soc: float | None = None
     charge_sell: int | None = None
@@ -45,6 +47,122 @@ class TimeOfUseValues:
     enabled: bool | None = None
     battery_measurement_mode: int | None = None
     periods: list[TimeOfUsePeriodValues] = field(default_factory=lambda: [TimeOfUsePeriodValues() for _ in range(6)])
+
+    @classmethod
+    def from_message(cls, message: Mapping[str, object]) -> TimeOfUseValues:
+        """Create TOU values from an untrusted WebSocket message."""
+
+        def require_int(value: object, field_name: str) -> int:
+            """Validate an integer value, explicitly rejecting bool."""
+            if not isinstance(value, int) or isinstance(value, bool):
+                raise ValueError(f"'{field_name}' must be an integer.")
+
+            return value
+
+        def require_time_int(value: object, period: int) -> int:
+            """Validate a TOU time in HHMM format."""
+            time = require_int(value, f"period {period} time")
+
+            if time < 0 or time % 100 >= 60 or time // 100 > 23:
+                raise ValueError(f"Invalid starting time in TOU period {period}.")
+
+            return time
+
+        def require_float(value: object, field_name: str) -> float:
+            """Validate a finite numeric value and return it as a float."""
+            if not isinstance(value, int | float) or isinstance(value, bool) or not math.isfinite(value):
+                raise ValueError(f"'{field_name}' must be a finite number.")
+
+            return float(value)
+
+        if not isinstance(message, Mapping):
+            raise ValueError("Invalid TOU message.")
+
+        allowed_fields = {
+            "periods",
+            "enabled",
+            "battery_measurement_mode",
+        }
+
+        if set(message) - allowed_fields:
+            raise ValueError("Unexpected fields in TOU message.")
+
+        periods = message.get("periods")
+
+        if not isinstance(periods, list) or len(periods) != 6:
+            raise ValueError("Exactly six TOU periods must be submitted.")
+
+        parsed_periods: list[TimeOfUsePeriodValues] = []
+
+        period_fields = {
+            "period",
+            "time",
+            "power",
+            "voltage",
+            "soc",
+            "charge_sell",
+        }
+
+        for expected_period, period in enumerate(periods, start=1):
+            if not isinstance(period, Mapping):
+                raise ValueError(f"Invalid TOU period {expected_period}.")  # noqa: TRY004
+
+            if set(period) != period_fields:
+                raise ValueError(f"Invalid fields in TOU period {expected_period}.")
+
+            period_number = require_int(
+                period["period"],
+                f"period {expected_period} number",
+            )
+
+            if period_number != expected_period:
+                raise ValueError("TOU periods must be submitted in order from 1 to 6.")
+
+            time = require_time_int(period["time"], expected_period)
+            power = require_int(period["power"], f"period {expected_period} power")
+            voltage = require_float(period["voltage"], f"period {expected_period} voltage")
+            soc = require_int(period["soc"], f"period {expected_period} SOC")
+            charge_sell = require_int(period["charge_sell"], f"period {expected_period} charge_sell")
+
+            if power < 0 or power > 65535:
+                raise ValueError(f"Invalid power in TOU period {expected_period}.")
+
+            if not 0 <= soc <= 100:
+                raise ValueError(f"Invalid SOC in TOU period {expected_period}.")
+
+            if not 0 <= charge_sell <= 3:
+                raise ValueError(f"Invalid charge/sell setting in TOU period {expected_period}.")
+
+            parsed_periods.append(
+                TimeOfUsePeriodValues(
+                    time=time,
+                    power=power,
+                    voltage=voltage,
+                    soc=soc,
+                    charge_sell=charge_sell,
+                )
+            )
+
+        enabled = message.get("enabled")
+        if "enabled" in message and not isinstance(enabled, bool):
+            raise ValueError("Invalid TOU enabled setting.")
+
+        battery_measurement_mode = message.get("battery_measurement_mode")
+
+        if "battery_measurement_mode" in message:
+            battery_measurement_mode = require_int(
+                battery_measurement_mode,
+                "battery_measurement_mode",
+            )
+
+            if battery_measurement_mode not in (0, 1, 2):
+                raise ValueError("Invalid battery measurement mode.")
+
+        return cls(
+            enabled=enabled,
+            battery_measurement_mode=battery_measurement_mode,
+            periods=parsed_periods,
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -223,3 +341,52 @@ class TimeOfUse:
             "is_dirty": self.is_dirty,
             "is_saving": self.is_saving,
         }
+
+    # -----------------------------------------------------------------------
+    # Frontend de-serialization
+    # -----------------------------------------------------------------------
+
+    def update_draft_from_message(
+        self,
+        message: Mapping[str, object],
+    ) -> None:
+        """Validate and apply a WebSocket TOU update to the draft."""
+
+        values = TimeOfUseValues.from_message(message)
+
+        # All validation has completed before modifying the draft.
+        for period_number, period in enumerate(values.periods, start=1):
+            self.update_draft(
+                period_number,
+                "time",
+                period.time,
+            )
+            self.update_draft(
+                period_number,
+                "power",
+                period.power,
+            )
+            self.update_draft(
+                period_number,
+                "voltage",
+                period.voltage,
+            )
+            self.update_draft(
+                period_number,
+                "soc",
+                period.soc,
+            )
+            self.update_draft(
+                period_number,
+                "charge_sell",
+                period.charge_sell,
+            )
+
+        if values.enabled is not None:
+            self.update_draft_setting("enabled", values.enabled)
+
+        if values.battery_measurement_mode is not None:
+            self.update_draft_setting(
+                "battery_measurement_mode",
+                values.battery_measurement_mode,
+            )

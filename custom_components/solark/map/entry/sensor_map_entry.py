@@ -158,6 +158,7 @@ class BatteryMeasurementModeEntry(SensorMapEntry[int]):
     def calc_sensor_value(self, runtime_data: SolArkData) -> None:
         """Calculate battery measurement mode from the raw register value."""
         value = runtime_data.register_map.BATT_MEASURE_MODE_RAW.sensor_value
+        # TODO - Should this be low 2 bits?
         self._sensor_value = (value & 0x0F) if value is not None else None  # mask low 4 bits
 
     DEFAULTS = {
