@@ -8,8 +8,7 @@ import type { EntityDataResponse } from "../entity-data.js";
 type DiagnosticsView =
   | "entities"
   | "translations"
-  | "tou"
-  | "tou-diagnostics";
+  | "time_of_use";
 
 export class SolarkDiagnostics extends LitElement {
   @property({ attribute: false })
@@ -22,10 +21,7 @@ export class SolarkDiagnostics extends LitElement {
   private _entityData?: EntityDataResponse;
 
   @state()
-  private _touData?: unknown;
-
-  @state()
-  private _touDiagnostics?: unknown;
+  private _time_of_use_data?: unknown;
 
   @state()
   private _view: DiagnosticsView = "entities";
@@ -69,7 +65,7 @@ export class SolarkDiagnostics extends LitElement {
     }
   }
 
-  private async _loadTouData(): Promise<void> {
+  private async _loadTimeOfUseData(): Promise<void> {
     if (!this.hass || this._loading) return;
 
     this._loading = true;
@@ -77,35 +73,14 @@ export class SolarkDiagnostics extends LitElement {
     this._copyStatus = undefined;
 
     try {
-      this._touData = await this.hass.callWS({
-        type: "solark/get_tou",
+      this._time_of_use_data = await this.hass.callWS({
+        type: "solark/get_time_of_use",
         entry_id: this.configEntryId,
       });
 
-      this._view = "tou";
+      this._view = "time_of_use";
     } catch (error) {
-      this._error = `Could not load TOU data: ${String(error)}`;
-    } finally {
-      this._loading = false;
-    }
-  }
-
-  private async _loadTouDiagnostics(): Promise<void> {
-    if (!this.hass || this._loading) return;
-
-    this._loading = true;
-    this._error = undefined;
-    this._copyStatus = undefined;
-
-    try {
-      this._touDiagnostics = await this.hass.callWS({
-        type: "solark/get_tou_diagnostics",
-        entry_id: this.configEntryId,
-      });
-
-      this._view = "tou-diagnostics";
-    } catch (error) {
-      this._error = `Unable to load Time of Use diagnostics: ${String(error)}`;
+      this._error = `Unable to load Time of Use data: ${String(error)}`;
     } finally {
       this._loading = false;
     }
@@ -125,11 +100,8 @@ export class SolarkDiagnostics extends LitElement {
       case "translations":
         return this._entityData?.translations ?? {};
 
-      case "tou":
-        return this._touData ?? null;
-
-      case "tou-diagnostics":
-        return this._touDiagnostics ?? null;
+      case "time_of_use":
+        return this._time_of_use_data ?? null;
     }
   }
 
@@ -157,10 +129,7 @@ export class SolarkDiagnostics extends LitElement {
       case "translations":
         return "Translations JSON";
 
-      case "tou":
-        return "Time of Use JSON";
-
-      case "tou-diagnostics":
+      case "time_of_use":
         return "Time of Use Diagnostics";
     }
   }
@@ -189,19 +158,11 @@ export class SolarkDiagnostics extends LitElement {
             </button>
 
             <button
-              aria-pressed=${this._view === "tou"}
-              @click=${this._loadTouData}
+              aria-pressed=${this._view === "time_of_use"}
+              @click=${this._loadTimeOfUseData}
               ?disabled=${this._loading || !this.hass || !this.configEntryId}
             >
               Get TOU JSON
-            </button>
-
-            <button
-              aria-pressed=${this._view === "tou-diagnostics"}
-              @click=${this._loadTouDiagnostics}
-              ?disabled=${this._loading || !this.hass || !this.configEntryId}
-            >
-              Get TOU Diagnostics
             </button>
 
             <button

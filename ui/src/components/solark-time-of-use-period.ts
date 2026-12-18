@@ -1,5 +1,4 @@
 import { LitElement, html, css } from "lit";
-import { live } from "lit/directives/live.js";
 import { property } from "lit/decorators.js";
 
 import { solarkStyles } from "../styles/solark.styles.js";
@@ -11,22 +10,29 @@ import type {
 
 import { solArkTranslate } from "../translation.js";
 
-import {
-  CHARGE_SELL_VALUES,
-  type TouPeriod,
-  type TouPeriodChange,
-  type TouPeriodField,
-} from "../types/tou.js";
+import type { TimeOfUsePeriod } from "../types/time_of_use.js";
 
 import { formatTime, parseTime } from "../utils/time.js";
 
-type TouTranslations = Partial<
+type TimeOfUseTranslations = Partial<
   Record<SolArkTranslationCategory, SolArkLocalize>
 >;
 
-export class SolArkTouPeriod extends LitElement {
+type TimeOfUsePeriodField = keyof Omit<TimeOfUsePeriod, "period">;
+
+export interface TimeOfUsePeriodChange {
+  period: number;
+  field: TimeOfUsePeriodField;
+  value: number;
+}
+
+// Only these values are available for editing.
+// Existing inverter value of 3 remains readable.
+const CHARGE_SELL_VALUES = [0, 1, 2] as const;
+
+export class SolArkTimeOfUsePeriod extends LitElement {
   @property({ attribute: false })
-  public period!: TouPeriod;
+  public period!: TimeOfUsePeriod;
 
   @property({ type: Number })
   public measureMode = 0;
@@ -35,7 +41,7 @@ export class SolArkTouPeriod extends LitElement {
   public disabled = false;
 
   @property({ attribute: false })
-  public translations: TouTranslations = {};
+  public translations: TimeOfUseTranslations = {};
 
   private _t(
     category: SolArkTranslationCategory,
@@ -53,17 +59,17 @@ export class SolArkTouPeriod extends LitElement {
   }
 
   private _emitChange(
-    field: TouPeriodField,
+    field: TimeOfUsePeriodField,
     value: number,
   ): void {
-    const detail: TouPeriodChange = {
+    const detail: TimeOfUsePeriodChange = {
       period: this.period.period,
       field,
       value,
     };
 
     this.dispatchEvent(
-      new CustomEvent<TouPeriodChange>("period-changed", {
+      new CustomEvent<TimeOfUsePeriodChange>("period-changed", {
         detail,
         bubbles: true,
         composed: true,
@@ -72,7 +78,7 @@ export class SolArkTouPeriod extends LitElement {
   }
 
   private _setNumber(
-    field: TouPeriodField,
+    field: TimeOfUsePeriodField,
     event: Event,
   ): void {
     const target = event.currentTarget as HTMLInputElement;
@@ -102,7 +108,7 @@ export class SolArkTouPeriod extends LitElement {
                 <h3>
                     ${this._t(
       "ui_panel",
-      "solark_tou.period",
+      "solark_time_of_use.period",
       "Period {period}",
       { period: period.period },
     )}
@@ -112,7 +118,7 @@ export class SolArkTouPeriod extends LitElement {
                     <label>
                         ${this._t(
       "ui_panel",
-      "solark_tou.starting_time",
+      "solark_time_of_use.starting_time",
       "Starting Time",
     )}
                         <input
@@ -120,14 +126,14 @@ export class SolArkTouPeriod extends LitElement {
                             type="time"
                             .value=${formatTime(period.time)}
                             .disabled=${this.disabled}
-                            @change=${(event: Event) => this._setTime(event)}
+                            @change=${this._setTime}
                         />
                     </label>
 
                     <label>
                         ${this._t(
       "ui_panel",
-      "solark_tou.power",
+      "solark_time_of_use.power",
       "Power (W)",
     )}
                         <input
@@ -145,31 +151,31 @@ export class SolArkTouPeriod extends LitElement {
 
                     ${this.measureMode === 0
         ? html`
-                            <label>
-                                ${this._t(
+                              <label>
+                                  ${this._t(
           "ui_panel",
-          "solark_tou.voltage",
+          "solark_time_of_use.voltage",
           "Voltage (V)",
         )}
-                                <input
-                                    class="form-control"
-                                    type="number"
-                                    min="0"
-                                    max="6553.5"
-                                    step="0.1"
-                                    .value=${String(period.voltage)}
-                                    .disabled=${this.disabled}
-                                    @change=${(event: Event) =>
+                                  <input
+                                      class="form-control"
+                                      type="number"
+                                      min="0"
+                                      max="6553.5"
+                                      step="0.1"
+                                      .value=${String(period.voltage)}
+                                      .disabled=${this.disabled}
+                                      @change=${(event: Event) =>
             this._setNumber("voltage", event)}
-                                />
-                            </label>
-                        `
+                                  />
+                              </label>
+                          `
         : this.measureMode === 1
           ? html`
                                 <label>
                                     ${this._t(
             "ui_panel",
-            "solark_tou.soc",
+            "solark_time_of_use.soc",
             "SOC (%)",
           )}
                                     <input
@@ -190,28 +196,42 @@ export class SolArkTouPeriod extends LitElement {
                     <label>
                         ${this._t(
             "ui_panel",
-            "solark_tou.charge_sell",
+            "solark_time_of_use.charge_sell",
             "Charge / Sell",
           )}
-                        <select
-                            class="form-control"
-                            .value=${live(String(period.charge_sell))}
-                            .disabled=${this.disabled}
-                            @change=${(event: Event) =>
+                      <select
+                          class="form-control"
+                          .disabled=${this.disabled}
+                          @change=${(event: Event) =>
         this._setNumber("charge_sell", event)}
-                        >
-                            ${CHARGE_SELL_VALUES.map(
-          (value) => html`
-                                    <option value=${String(value)}>
+                      >
+                          ${period.charge_sell === 3
+        ? html`
+                                    <option value="3" selected disabled>
                                         ${this._t(
+          "entity",
+          "sensor.time_of_use_charge_sell_values.state.3",
+          "Charge & Sell",
+        )}
+                                    </option>
+                                `
+        : ""}
+
+                          ${CHARGE_SELL_VALUES.map(
+          (value) => html`
+                                  <option
+                                      value=${String(value)}
+                                      ?selected=${period.charge_sell === value}
+                                  >
+                                      ${this._t(
             "entity",
-            `sensor.tou_charge_sell_values.state.${value}`,
+            `sensor.time_of_use_charge_sell_values.state.${value}`,
             String(value),
           )}
-                                    </option>
-                                `,
+                                  </option>
+                              `,
         )}
-                        </select>
+                      </select>
                     </label>
                 </div>
             </section>
@@ -249,6 +269,6 @@ export class SolArkTouPeriod extends LitElement {
   ];
 }
 
-if (!customElements.get("solark-tou-period")) {
-  customElements.define("solark-tou-period", SolArkTouPeriod);
+if (!customElements.get("solark-time-of-use-period")) {
+  customElements.define("solark-time-of-use-period", SolArkTimeOfUsePeriod);
 }

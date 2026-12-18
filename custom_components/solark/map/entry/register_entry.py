@@ -478,7 +478,7 @@ class TimeOfUse_TimeEntry(RegisterIntEntry):
 
     DEFAULTS = {
         "icon": "mdi:clock-outline",
-        "sensor_class": SensorClass.TOU_TIME,
+        "sensor_class": SensorClass.TIME_OF_USE_TIME,
     }
 
 
@@ -508,12 +508,11 @@ class TimeOfUse_ChargeSellEntry(RegisterBitFieldEntry):
         0: "mdi:electric-switch",
         1: "mdi:electric-switch-closed",
         2: "mdi:electric-switch-closed",
-        3: "mdi:electric-switch-closed",
     }
 
     DEFAULTS = {
         "state_class": None,
-        "sensor_class": SensorClass.TOU_CHARGE_SELL,
+        "sensor_class": SensorClass.TIME_OF_USE_CHARGE_SELL,
     }
 
     @property
@@ -521,3 +520,6 @@ class TimeOfUse_ChargeSellEntry(RegisterBitFieldEntry):
         bit0 = self.get_bit(0)
         bit1 = self.get_bit(1)
         return None if bit0 is None or bit1 is None else int(bit0) | (int(bit1) << 1)
+
+    def _validate(self) -> None:
+        return super()._validate()

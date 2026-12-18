@@ -3,7 +3,6 @@ import { property, state } from "lit/decorators.js";
 
 import type { HomeAssistant } from "custom-card-helpers";
 
-import "./components/solark-tou.js";
 import "./components/solark-time-of-use.js";
 import "./components/solark-diagnostics.js";
 
@@ -32,7 +31,6 @@ type ConfigEntry = {
 
 type PanelView =
   | "overview"
-  | "tou"
   | "time-of-use"
   | "diagnostics";
 
@@ -173,8 +171,7 @@ export class SolarkPanel extends LitElement {
     };
 
     if (
-      !options.read_time_of_use_registers &&
-      (this._view === "tou" || this._view === "time-of-use")
+      !options.read_time_of_use_registers && this._view === "time-of-use"
     ) {
       this._view = "overview";
     }
@@ -184,7 +181,7 @@ export class SolarkPanel extends LitElement {
     const view = event.detail.name;
 
     if (
-      ["overview", "tou", "time-of-use", "diagnostics"].includes(view)
+      ["overview", "time-of-use", "diagnostics"].includes(view)
     ) {
       this._view = view as PanelView;
     }
@@ -198,7 +195,7 @@ export class SolarkPanel extends LitElement {
     }
   }
 
-  private _renderHeader(showTou: boolean) {
+  private _renderHeader(showTimeOfUse: boolean) {
     return html`
       <ha-top-app-bar-fixed .narrow=${this.narrow}>
         <div slot="title">Sol-Ark</div>
@@ -227,21 +224,20 @@ export class SolarkPanel extends LitElement {
           </ha-dropdown-item>
         </ha-dropdown>
 
-        ${this._renderNavigation(showTou)}
+        ${this._renderNavigation(showTimeOfUse)}
 
-        ${this._renderContent(showTou)}
+        ${this._renderContent(showTimeOfUse)}
       </ha-top-app-bar-fixed>
     `;
   }
 
-  private _renderNavigation(showTou: boolean) {
+  private _renderNavigation(showTimeOfUse: boolean) {
     const views: { id: PanelView; label: string }[] = [
       { id: "overview", label: "Overview" },
     ];
 
-    if (showTou) {
+    if (showTimeOfUse) {
       views.push(
-        { id: "tou", label: "Old Time of Use" },
         { id: "time-of-use", label: "Time of Use" },
       );
     }
@@ -272,7 +268,7 @@ export class SolarkPanel extends LitElement {
     `;
   }
 
-  private _renderContent(showTou: boolean) {
+  private _renderContent(showTimeOfUse: boolean) {
     if (this._view === "overview") {
       return html`
         <div class="banner">
@@ -290,22 +286,13 @@ export class SolarkPanel extends LitElement {
     }
 
     switch (this._view) {
-      case "tou":
-        return showTou
-          ? html`
-              <solark-tou
-                .hass=${this.hass}
-                .configEntryId=${this._entry.entry_id}
-              ></solark-tou>
-            `
-          : nothing;
-
       case "time-of-use":
-        return showTou
+        return showTimeOfUse
           ? html`
               <solark-time-of-use
                 .hass=${this.hass}
                 .configEntryId=${this._entry.entry_id}
+                .active=${this._view === "time-of-use"}
               ></solark-time-of-use>
             `
           : nothing;
@@ -324,10 +311,10 @@ export class SolarkPanel extends LitElement {
   }
 
   protected render() {
-    const showTou =
+    const showTimeOfUse =
       this._entry?.options.read_time_of_use_registers === true;
 
-    return this._renderHeader(showTou);
+    return this._renderHeader(showTimeOfUse);
   }
 }
 

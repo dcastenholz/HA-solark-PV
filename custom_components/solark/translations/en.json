@@ -99,12 +99,11 @@
           "1": "Closed"
         }
       },
-      "tou_charge_sell_values": {
+      "time_of_use_charge_sell_values": {
         "state": {
           "0": "None",
           "1": "Charge",
-          "2": "Sell",
-          "3": "Charge & Sell"
+          "2": "Sell"
         }
       }
     },
@@ -136,7 +135,7 @@
         },
         "data_description": {
           "max_registers_per_read": "Maximum number of contiguous Modbus registers.",
-          "read_time_of_use_registers": "Enable collection of TOU register data.",
+          "read_time_of_use_registers": "Enable reading of Time of Use registers.",
           "enable_register_writes": "Allow writing supported inverter registers.",
           "enable_extended_data_metrics": "Collect additional inverter metrics."
         }
@@ -144,7 +143,7 @@
     }
   },
   "ui_panel": {
-    "solark_tou": {
+    "solark_time_of_use": {
       "title": "Time of Use Settings",
       "battery_measurement": "Battery measurement:",
       "period": "Period {period}",
@@ -153,11 +152,11 @@
       "voltage": "Voltage (V)",
       "soc": "SOC (%)",
       "charge_sell": "Charge / Sell",
-      "loading": "Loading TOU settings…",
-      "diagnostics": "TOU Diagnostics",
+      "loading": "Loading Time of Use settings…",
       "no_response": "No response received yet.",
-      "load_error": "Could not load TOU settings: {error}",
-      "save_error": "Could not save TOU settings: {error}"
+      "load_failed": "Could not load Time of Use settings.",
+      "load_error": "Could not load Time of Use settings: {error}",
+      "save_error": "Could not save Time of Use settings: {error}"
     }
   }
 }

@@ -25,14 +25,14 @@ _LOGGER = logging.getLogger(__name__)
 async def websocket_get_entity_data(
     hass: HomeAssistant,
     connection: websocket_api.ActiveConnection,
-    msg: dict,
+    msg: dict[str, object],
 ) -> None:
     """Return registered Sol-Ark entities and state replacement translations."""
 
     if not connection.user.is_admin:
         raise HomeAssistantError("Administrator access is required to read entity data.")
 
-    entry = hass.config_entries.async_get_entry(msg["entry_id"])
+    entry = hass.config_entries.async_get_entry(str(msg["entry_id"]))
 
     if entry is None or entry.domain != DOMAIN:
         raise HomeAssistantError("Sol-Ark config entry was not found.")
@@ -117,8 +117,10 @@ async def websocket_get_entity_data(
         len(translations),
     )
 
+    msg_id = msg["id"]
+    assert isinstance(msg_id, int)
     connection.send_result(
-        msg["id"],
+        msg_id,
         {
             "entities": entities,
             "translations": translations,

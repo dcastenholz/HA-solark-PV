@@ -3,6 +3,7 @@
 from abc import ABC, abstractmethod
 from enum import Enum
 import logging
+from typing import Any
 
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.config_entries import ConfigEntry
@@ -12,7 +13,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from ._entity_description.sensor_entity_description import SolArkSensorEntityDescription
 from .config.config_sensor import ConfigSensor
-from .const import FORMAT_TOU_SENSORS_24HOUR
+from .const import FORMAT_TIME_OF_USE_SENSORS_24HOUR
 from .data import SolArkData
 from .map.entry.map_entry_data_type import SensorValue
 from .map.entry.sensor_class import SensorClass
@@ -88,7 +89,7 @@ class SensorDynamicValueSet(Enum):
     ENABLED_DISABLED = "enabled_disabled_values"
     GENERATOR_RELAY = "generator_relay_values"
     GRID_RELAY = "grid_relay_values"
-    TOU_CHARGE_SELL = "tou_charge_sell_values"
+    TIME_OF_USE_CHARGE_SELL = "time_of_use_charge_sell_values"
 
 
 class SolArkSensorEntity(SensorEntity, ABC):
@@ -247,8 +248,8 @@ class SolArkMetricsSensor(SolArkCoordinatorSensor):
         return self._coordinator_is_available()
 
 
-class SolArkTOU_TimeSensor(SolArkCoordinatorSensor):
-    """Sensor formatting a TOU time value."""
+class SolArkTimeOfUse_TimeSensor(SolArkCoordinatorSensor):
+    """Sensor formatting a Time of Use time value."""
 
     @property
     def native_value(self) -> str | None:
@@ -264,7 +265,7 @@ class SolArkTOU_TimeSensor(SolArkCoordinatorSensor):
         if hours > 23 or minutes > 59:
             return f"Invalid: {raw_value}"
 
-        if not FORMAT_TOU_SENSORS_24HOUR:
+        if not FORMAT_TIME_OF_USE_SENSORS_24HOUR:
             suffix += " "
             suffix += "AM" if hours < 12 else "PM"
             hours = hours % 12
@@ -274,14 +275,14 @@ class SolArkTOU_TimeSensor(SolArkCoordinatorSensor):
         return f"{hours}:{minutes:02d}{suffix}"
 
 
-class SolArkTOU_ChargeSellSensor(SolArkCoordinatorSensor):
-    """Sensor formatting a TOU time value."""
+class SolArkTimeOfUse_ChargeSellSensor(SolArkCoordinatorSensor):
+    """Sensor formatting a Time of Use time value."""
 
-    sensor_dynamic_values = SensorDynamicValueSet.TOU_CHARGE_SELL
+    sensor_dynamic_values = SensorDynamicValueSet.TIME_OF_USE_CHARGE_SELL
 
 
 class SolArkEnabledDisabledSensor(SolArkCoordinatorSensor):
-    """Sensor formatting a TOU time value."""
+    """Sensor formatting a Time of Use time value."""
 
     sensor_dynamic_values = SensorDynamicValueSet.ENABLED_DISABLED
 
@@ -327,8 +328,8 @@ SENSOR_CLASS_MAP = {
     SensorClass.GRID_RELAY: SolArkGridRelaySensor,
     SensorClass.METRICS: SolArkMetricsSensor,
     SensorClass.STATIC_VALUE: SolArkStaticValueSensor,
-    SensorClass.TOU_CHARGE_SELL: SolArkTOU_ChargeSellSensor,
-    SensorClass.TOU_TIME: SolArkTOU_TimeSensor,
+    SensorClass.TIME_OF_USE_CHARGE_SELL: SolArkTimeOfUse_ChargeSellSensor,
+    SensorClass.TIME_OF_USE_TIME: SolArkTimeOfUse_TimeSensor,
 }
 
 

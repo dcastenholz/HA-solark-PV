@@ -20,6 +20,7 @@ from .helpers.entity_registry_helper import EntityRegistryHelper
 from .map.map import Map
 from .maps.solark_metrics_map import SolArkMetricsMap
 from .maps.solark_register_map import SolArkRegisterMap
+from .maps.solark_sensor_map import SolArkSensorMap
 from .modbus.modbus_client import SolArkModbusClient
 from .modbus.modbus_config import ModbusConfig
 
@@ -27,8 +28,6 @@ if TYPE_CHECKING:
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
     from .coordinator.coordinator import SolArkCoordinator
-    from .maps.solark_sensor_map import SolArkSensorMap
-    from .ui_support.tou import TimeOfUse
 
 
 TFilter = TypeVar("TFilter", bound=EntityDescription)
@@ -55,8 +54,6 @@ class SolArkData:
 
     entity_registry_helper: EntityRegistryHelper
 
-    tou: TimeOfUse
-
     previous_data_updated: CoordinatorData
     last_data_updated: CoordinatorData
 
@@ -67,8 +64,7 @@ class SolArkData:
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         """Initialize runtime data for a config entry."""
-        from .maps.solark_sensor_map import SolArkSensorMap  # pylint: disable=import-outside-toplevel
-        from .ui_support.tou import TimeOfUse
+        # from .maps.solark_sensor_map import SolArkSensorMap  # pylint: disable=import-outside-toplevel
 
         self.hass = hass
         self.config_entry = entry
@@ -89,8 +85,6 @@ class SolArkData:
             self.calculated_sensor_map,
             self.metrics_map,
         ]
-
-        self.tou = TimeOfUse(self)
 
         # ---- modbus ----
         self.modbus_config = ModbusConfig(self.config_data)

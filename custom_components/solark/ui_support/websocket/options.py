@@ -17,18 +17,26 @@ from ...const import DOMAIN
     }
 )
 @websocket_api.async_response
-async def websocket_get_options(hass, connection, msg) -> None:
+async def websocket_get_options(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, object],
+) -> None:
     """Return the saved options for a Sol-Ark config entry."""
     if not connection.user.is_admin:
         raise HomeAssistantError("Administrator access is required to read integration options.")
 
-    entry = hass.config_entries.async_get_entry(msg["entry_id"])
+    entry = hass.config_entries.async_get_entry(str(msg["entry_id"]))
+
     if entry is None or entry.domain != DOMAIN:
         raise HomeAssistantError("Sol-Ark config entry was not found.")
 
     options = {definition["key"]: entry.options.get(definition["key"], definition["default"]) for definition in OPTION_DEFINITIONS}
+
+    msg_id = msg["id"]
+    assert isinstance(msg_id, int)
     connection.send_result(
-        msg["id"],
+        msg_id,
         {
             "options": options,
             "definitions": [dict(definition) for definition in OPTION_DEFINITIONS],

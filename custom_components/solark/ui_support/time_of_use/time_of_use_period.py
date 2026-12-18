@@ -65,11 +65,11 @@ class TimeOfUse_Period:
             raise TypeError("'charge_sell' must be an integer.")
 
         # TODO: Handle validation for enabling charge and sell simultaneously.
-        if self.charge_sell not in (0, 1, 2, 3):
+        if self.charge_sell not in (0, 1, 2):
             raise ValueError("Invalid charge/sell setting.")
 
         if self.parent is not None:
-            from .time_of_use import TimeOfUse
+            from .time_of_use import TimeOfUse  # noqa: PLC0415
 
             if not isinstance(self.parent, TimeOfUse):
                 raise TypeError("'parent' must be a TimeOfUse instance.")
@@ -110,12 +110,8 @@ class TimeOfUse_Period:
 
         return cls(
             period=require_int("period", data["period"]),
-            time=TimeOfUse_Time.deserialize(
-                require_int("time", data["time"]),
-            ),
-            power=TimeOfUse_Power.deserialize(
-                require_int("power", data["power"]),
-            ),
+            time=TimeOfUse_Time.deserialize(require_int("time", data["time"])),
+            power=TimeOfUse_Power.deserialize(require_int("power", data["power"])),
             voltage=TimeOfUse_Voltage.deserialize(require_float("voltage", data["voltage"])),
             soc=require_int("soc", data["soc"]),
             charge_sell=require_int("charge_sell", data["charge_sell"]),

@@ -16,5 +16,5 @@ class SensorClass(Enum):
     GRID_RELAY = auto()
     METRICS = auto()
     STATIC_VALUE = auto()
-    TOU_CHARGE_SELL = auto()
-    TOU_TIME = auto()
+    TIME_OF_USE_CHARGE_SELL = auto()
+    TIME_OF_USE_TIME = auto()

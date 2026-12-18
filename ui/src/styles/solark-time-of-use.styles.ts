@@ -1,6 +1,6 @@
 import { css } from "lit";
 
-export const solArkTouStyles = css`
+export const solArkTimeOfUseStyles = css`
   ha-card {
     height: 100%;
   }

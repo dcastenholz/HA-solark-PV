@@ -36,7 +36,7 @@ class TimeOfUse_Power:
             raise TypeError("'value' must be an integer.")
 
         if self.parent is not None:
-            from .time_of_use_period import TimeOfUse_Period
+            from .time_of_use_period import TimeOfUse_Period  # noqa: PLC0415
 
             if not isinstance(self.parent, TimeOfUse_Period):
                 raise TypeError("'parent' must be a TimeOfUse_Period instance.")

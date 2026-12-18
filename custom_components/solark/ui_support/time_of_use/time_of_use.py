@@ -1,26 +1,28 @@
 """Time of Use schedule data model."""
 
 from dataclasses import dataclass
-from typing import Self
+from typing import Self, cast
 
 from ...data import SolArkData
 from ..helpers.battery_settings import BatterySettings
 from ..helpers.require import require_bool, require_float
 from .time_of_use_period import TimeOfUse_Period
 
+TimeOfUsePeriods = tuple[
+    TimeOfUse_Period,
+    TimeOfUse_Period,
+    TimeOfUse_Period,
+    TimeOfUse_Period,
+    TimeOfUse_Period,
+    TimeOfUse_Period,
+]
+
 
 @dataclass(slots=True)
 class TimeOfUse:
     """Represent the complete Time of Use schedule."""
 
-    periods: tuple[
-        TimeOfUse_Period,
-        TimeOfUse_Period,
-        TimeOfUse_Period,
-        TimeOfUse_Period,
-        TimeOfUse_Period,
-        TimeOfUse_Period,
-    ]
+    periods: TimeOfUsePeriods
 
     enabled: bool
 
@@ -149,6 +151,14 @@ class TimeOfUse:
 
         periods = tuple(TimeOfUse_Period.deserialize(period) for period in periods_data)
 
+        if len(periods) != 6:
+            raise ValueError("Time of Use must contain exactly six periods.")
+
+        periods = cast(
+            TimeOfUsePeriods,
+            tuple(TimeOfUse_Period.deserialize(period) for period in periods_data),
+        )
+
         return cls(
             periods=periods,
             enabled=require_bool("enabled", message["enabled"]),
@@ -168,8 +178,6 @@ class TimeOfUse:
         runtime_data: SolArkData,
     ) -> Self:
         """Construct the Time of Use schedule from the current sensor and register values."""
-        from typing import cast
-
         from ...maps.solark_sensor_map import SolArkSensorMap
         from ..helpers.require import require_int
         from .time_of_use_power import TimeOfUse_Power
@@ -179,14 +187,7 @@ class TimeOfUse:
         register_map = runtime_data.register_map
 
         periods = cast(
-            tuple[
-                TimeOfUse_Period,
-                TimeOfUse_Period,
-                TimeOfUse_Period,
-                TimeOfUse_Period,
-                TimeOfUse_Period,
-                TimeOfUse_Period,
-            ],
+            TimeOfUsePeriods,
             tuple(
                 TimeOfUse_Period(
                     period=period,

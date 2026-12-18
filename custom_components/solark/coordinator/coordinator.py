@@ -164,9 +164,6 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
                         modbus_client.read_register_collection, MapEntryGroups.TIME_OF_USE_REGISTER_COLLECTION, enabled_entries
                     )
 
-                    # Update the Time of Use configuration model.
-                    self._runtime_data.tou.refresh_current_from_registers()
-
                 else:
                     pipeline_ok = True
 
@@ -251,7 +248,7 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
         )
 
         # Publish the updated coordinator data.
-        _LOGGER.debug("Publishing TOU update to coordinator listeners")
+        _LOGGER.debug("Publishing Time of Use update to coordinator listeners")
         self.async_set_updated_data(current)
 
     def _try_get_cached_data(self) -> dict[str, SensorValue]:
@@ -310,13 +307,10 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
             # TODO - Fix this logic. enabled_register_entries does not currently filter anything out.
             enabled_entries = EntityRegistryHelper.enabled_register_entries(self._runtime_data.hass, self._runtime_data.config_entry)
 
-            # Read and decode only the TOU register range.
+            # Read and decode only the Time of Use register range.
             success = await self.hass.async_add_executor_job(
                 modbus_client.read_register_collection, MapEntryGroups.TIME_OF_USE_REGISTER_COLLECTION, enabled_entries
             )
-
-            # Update the Time of Use configuration model.
-            self._runtime_data.tou.refresh_current_from_registers()
 
             if not success:
                 _LOGGER.error("Failed to refresh Time of Use registers")
@@ -326,14 +320,14 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
             map_processor = CoordinatorMapProcessor(self._runtime_data)
             await self.hass.async_add_executor_job(map_processor.post_process)
 
-            # Collect only the TOU entities.
-            tou_keys = {entry.key for entry in MapEntryGroups.TIME_OF_USE_REGISTER_COLLECTION}
+            # Collect only the Time of Use entities.
+            time_of_use_keys = {entry.key for entry in MapEntryGroups.TIME_OF_USE_REGISTER_COLLECTION}
 
             updates = {
                 key: value
                 for data in (register_map.data, self._runtime_data.calculated_sensor_map.data)
                 for key, value in data.items()
-                if key in tou_keys
+                if key in time_of_use_keys
             }
 
             # Publish the partial update, preserving all other coordinator data.
