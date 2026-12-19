@@ -21,6 +21,7 @@ class TimeOfUse_Time:
         if not 0 <= hours <= 23 or not 0 <= minutes <= 59:
             raise ValueError("Time must be between 0000 and 2359 in HHMM format.")
 
+    # TODO - Get rid of unused properties and methods
     @property
     def hours(self) -> int:
         """Return the hour component of the HHMM value."""

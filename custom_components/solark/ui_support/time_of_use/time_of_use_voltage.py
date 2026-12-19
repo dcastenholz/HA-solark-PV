@@ -31,10 +31,7 @@ class TimeOfUse_Voltage:
         if scaled_value != scaled_value.to_integral_value():
             raise ValueError("Voltage must have at most two decimal places.")
 
-    def to_register_value(self) -> int:
-        """Return the voltage in its raw Modbus register representation."""
-        return int(Decimal(str(self.value)) * 100)
-
+    # TODO - Get rid of unused properties and methods
     def __float__(self) -> float:
         """Return the voltage in volts."""
         return self.value

@@ -112,6 +112,23 @@ export class SolArkTimeOfUse extends LitElement {
         );
     }
 
+    private _getErrorMessage(error: unknown): string {
+        if (error instanceof Error) {
+            return error.message;
+        }
+
+        if (
+            typeof error === "object" &&
+            error !== null &&
+            "message" in error &&
+            typeof error.message === "string"
+        ) {
+            return error.message;
+        }
+
+        return String(error);
+    }
+
     private _copySettings(settings: TimeOfUse): TimeOfUse {
         return {
             ...settings,
@@ -163,7 +180,7 @@ export class SolArkTimeOfUse extends LitElement {
                 "ui_panel",
                 "solark_time_of_use.load_failed",
                 "Could not load Time of Use settings.",
-                { error: String(error) },
+                { error: this._getErrorMessage(error) },
             );
 
             console.error("[SolArk Time of Use] Load failed:", error);
@@ -232,7 +249,7 @@ export class SolArkTimeOfUse extends LitElement {
                 "ui_panel",
                 "solark_time_of_use.save_error",
                 "Could not save Time of Use settings: {error}",
-                { error: String(error) },
+                { error: this._getErrorMessage(error) },
             );
 
             console.error("[SolArk Time of Use] Save failed:", error);

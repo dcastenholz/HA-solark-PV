@@ -76,6 +76,8 @@ class SolArkData:
         self.config_data = ConfigData.from_storage_data(self.config_entry)
 
         self.entity_registry_helper = EntityRegistryHelper(self)
+
+        # TODO - the 3 map references can probably me eliminated as most code that references them is referencing a constant value.
         self.register_map = SolArkRegisterMap(self)
         self.calculated_sensor_map = SolArkSensorMap(self)
         self.metrics_map = SolArkMetricsMap(self)

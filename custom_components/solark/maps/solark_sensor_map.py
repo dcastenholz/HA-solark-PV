@@ -160,9 +160,13 @@ class SolArkSensorMap(SensorMap):
     FAULTMSG = SensorMapEntry(key="faultmsg", name="Inverter error Message", icon="mdi:message-alert-outline", set_sensor_value=faultmsg_data_updated)
 
     PV_P = PowerEntry(key="pv_p", name="PV Input Power", icon="mdi:solar-power", set_sensor_value=pv_p_data_updated)
+    TOTALGRIDBUY_E = EnergyTotalIncreasingCalculatedEntry(key="totalgridbuy_e", name="Total Grid Buy Energy", set_sensor_value=totalgridbuy_e_data_updated)
+
+    # TODO - This is a placeholder for testing. Replace with actual logic to determine if the inverter has a fault.
+    HAS_FAULT = BinaryProblemEntry(key="has_fault", name="ZZ Has Inverter Fault", set_sensor_value=has_fault_data_updated)
+
     GEN_RLY = GeneratorRelayEntry(key="gen_rly", name="Generator Relay")
     BATT_MEASURE_MODE = BatteryMeasurementModeEntry(key="batt_measure_mode", name="Battery Measurement Mode")
-    TOTALGRIDBUY_E = EnergyTotalIncreasingCalculatedEntry(key="totalgridbuy_e", name="Total Grid Buy Energy", set_sensor_value=totalgridbuy_e_data_updated)
 
     TIMEOFUSE_ENABLED = TimeOfUse_EnabledEntry(key="timeofuse_enabled", name="Time of Use Enabled", enabled_index=0)
     TIMEOFUSE_ENABLED_MONDAY = TimeOfUse_EnabledEntry(key="timeofuse_enabled_mon", name="Time of Use Enabled - Monday", enabled_index=1)
@@ -174,6 +178,3 @@ class SolArkSensorMap(SensorMap):
     TIMEOFUSE_ENABLED_SUNDAY = TimeOfUse_EnabledEntry(key="timeofuse_enabled_sun", name="Time of Use Enabled - Sunday", enabled_index=7)
 
     CONFIG_INFO = ConfigInfoEntry(key="config_info", name="Configuration Information")
-
-    # TODO - This is a placeholder for testing. Replace with actual logic to determine if the inverter has a fault.
-    HAS_FAULT = BinaryProblemEntry(key="has_fault", name="ZZ Has Inverter Fault", set_sensor_value=has_fault_data_updated)

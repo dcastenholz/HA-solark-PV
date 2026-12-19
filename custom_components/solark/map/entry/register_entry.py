@@ -2,6 +2,7 @@
 
 from abc import ABC
 import logging
+import math
 from typing import TYPE_CHECKING, Self, TypedDict, Unpack
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
@@ -291,22 +292,6 @@ class RawValueSystemTimeEntry(RawInfoEntry):
 
 
 # ----------------------------
-# Raw Value
-# ----------------------------
-class RawBitFieldEntry(RegisterBitFieldEntry):
-    """Values read from registers that are NOT normally displayed in UI screens.
-
-    These are values that change over time and will produce history if enabled.
-    """
-
-    DEFAULTS = {
-        "icon": "mdi:code-braces",
-        "entity_category": EntityCategory.DIAGNOSTIC,
-        "name_prefix": "Raw Bitfield: ",
-    }
-
-
-# ----------------------------
 # Grid Voltage
 # ----------------------------
 class GridVoltageEntry(RegisterFloatEntry):
@@ -332,6 +317,18 @@ class BatteryVoltageEntry(RegisterFloatEntry):
         "native_unit": NativeUnit.V,
         "state_class": SensorStateClass.MEASUREMENT,
     }
+
+    def get_writable_value(self, new_value: float) -> int:
+        """Validate and encode a battery voltage for register writing."""
+        new_value = self.validate_new_value_type(new_value)
+
+        if not math.isfinite(new_value):
+            raise ValueError("Battery voltage must be finite.")
+
+        if self.scale == 0:
+            raise ValueError("Battery voltage register scale cannot be zero.")
+
+        return round(new_value / self.scale + self.offset)
 
 
 # ----------------------------
@@ -416,6 +413,10 @@ class PowerEntry(RegisterIntEntry):
         "state_class": SensorStateClass.MEASUREMENT,
     }
 
+    def get_writable_value(self, new_value: int) -> int:
+        """Validate and encode a power value for register writing."""
+        return self.validate_new_value_type(new_value)
+
 
 # ----------------------------
 # Energy
@@ -458,31 +459,6 @@ class TemperatureEntry(RegisterFloatEntry):
 
 
 # ----------------------------
-# State of Charge
-# ----------------------------
-class SOCEntry(RegisterIntEntry):
-    """Register entry for state of charge values."""
-
-    DEFAULTS = {
-        "native_unit": NativeUnit.PERCENT,
-        "device_class": SensorDeviceClass.BATTERY,
-        "state_class": SensorStateClass.MEASUREMENT,
-    }
-
-
-# ----------------------------
-# Time of Use Time
-# ----------------------------
-class TimeOfUse_TimeEntry(RegisterIntEntry):
-    """Register entry for time-of-use time values."""
-
-    DEFAULTS = {
-        "icon": "mdi:clock-outline",
-        "sensor_class": SensorClass.TIME_OF_USE_TIME,
-    }
-
-
-# ----------------------------
 # Enabled/Disabled
 # ----------------------------
 class EnabledDisabledEntry(RegisterIntEntry):
@@ -496,6 +472,79 @@ class EnabledDisabledEntry(RegisterIntEntry):
     DEFAULTS = {
         "sensor_class": SensorClass.ENABLED_DISABLED,
     }
+
+
+# ----------------------------
+# State of Charge
+# ----------------------------
+class SOCEntry(RegisterIntEntry):
+    """Register entry for state of charge values."""
+
+    DEFAULTS = {
+        "native_unit": NativeUnit.PERCENT,
+        "device_class": SensorDeviceClass.BATTERY,
+        "state_class": SensorStateClass.MEASUREMENT,
+    }
+
+    def get_writable_value(self, new_value: int) -> int:
+        """Validate and encode a state of charge value for register writing."""
+        new_value = self.validate_new_value_type(new_value)
+
+        if not 0 <= new_value <= 100:
+            raise ValueError("State of charge must be between 0 and 100.")
+
+        return new_value
+
+
+# ----------------------------
+# Raw Value
+# ----------------------------
+class TimeOfUse_EnabledEntry(RegisterBitFieldEntry):
+    """Values read from registers that are NOT normally displayed in UI screens.
+
+    These are values that change over time and will produce history if enabled.
+    """
+
+    DEFAULTS = {
+        "icon": "mdi:code-braces",
+        "entity_category": EntityCategory.DIAGNOSTIC,
+        "name_prefix": "Raw Bitfield: ",
+    }
+
+    def get_writable_value(self, new_value: int) -> int:
+        """Validate and encode Time of Use enablement bits for register writing."""
+        current_value = self.require_sensor_value()
+        new_value = self.validate_new_value_type(new_value)
+
+        if not 0 <= new_value <= 0xFF:
+            raise ValueError("Time of Use enablement must fit within 8 bits.")
+
+        register_mask = (1 << self.bit_width) - 1
+
+        return (current_value & register_mask & ~0xFF) | new_value
+
+
+# ----------------------------
+# Time of Use Time
+# ----------------------------
+class TimeOfUse_TimeEntry(RegisterIntEntry):
+    """Register entry for time-of-use time values."""
+
+    DEFAULTS = {
+        "icon": "mdi:clock-outline",
+        "sensor_class": SensorClass.TIME_OF_USE_TIME,
+    }
+
+    def get_writable_value(self, new_value: int) -> int:
+        """Validate and encode a Time of Use time for register writing."""
+        new_value = self.validate_new_value_type(new_value)
+
+        hours, minutes = divmod(new_value, 100)
+
+        if not 0 <= hours <= 23 or not 0 <= minutes <= 59:
+            raise ValueError("Time must be between 0000 and 2359 in HHMM format.")
+
+        return new_value
 
 
 # ----------------------------
@@ -517,9 +566,24 @@ class TimeOfUse_ChargeSellEntry(RegisterBitFieldEntry):
 
     @property
     def data_value(self) -> int | None:
+        """Return the integer value of the first 2 bits of the register value."""
         bit0 = self.get_bit(0)
         bit1 = self.get_bit(1)
         return None if bit0 is None or bit1 is None else int(bit0) | (int(bit1) << 1)
 
-    def _validate(self) -> None:
-        return super()._validate()
+    def get_writable_value(self, new_value: int) -> int:
+        """Validate and encode a Time of Use charge/sell value for register writing."""
+        current_value = self.require_sensor_value()
+        new_value = self.validate_new_value_type(new_value)
+
+        if new_value == 3:
+            raise ValueError(
+                "Per SolArk docs: NOTE: DO NOT ENABLE BOTH CHARGE AND SELL BOXES DURING ANY TIME BLOCK, BECAUSE IT MAY CAUSE UNINTENDED BEHAVIOR."
+            )
+
+        if not 0 <= new_value <= 2:
+            raise ValueError("Time of Use charge/sell value must be between 0 and 2.")
+
+        register_mask = (1 << self.bit_width) - 1
+
+        return (current_value & register_mask & ~0x03) | new_value

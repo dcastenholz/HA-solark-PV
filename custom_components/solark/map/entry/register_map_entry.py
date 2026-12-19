@@ -40,3 +40,39 @@ class RegisterMapEntry[TSensorValue: SensorValueType](MapEntry[SolArkSensorEntit
         # RegisterEntry must have non-negative address
         if self.address < 0:
             raise ValueError(f"RegisterEntry {self._entity_description.key}: address must be >= 0")
+
+    def get_writable_value(self, new_value: TSensorValue) -> int:
+        """Encode a sensor value as an integer for writing to a register."""
+        raise NotImplementedError(f"Register entry '{self.key}' does not support writing.")
+
+    def require_sensor_value(self) -> TSensorValue:
+        """Return the current sensor value or raise if it is unavailable."""
+        value = self.sensor_value
+
+        if value is None:
+            raise ValueError(f"Register map entry '{self._entity_description.key}' at address {self.address} has no current sensor value.")
+
+        return value
+
+    def validate_new_value_type(self, new_value: TSensorValue) -> TSensorValue:
+        """Validate the type of a new register value."""
+        current_value = self.require_sensor_value()
+
+        if isinstance(current_value, bool):
+            valid = isinstance(new_value, bool)
+        elif isinstance(current_value, int):
+            valid = isinstance(new_value, int) and not isinstance(new_value, bool)
+        elif isinstance(current_value, float):
+            valid = isinstance(new_value, (int, float)) and not isinstance(new_value, bool)
+        else:
+            valid = isinstance(new_value, type(current_value))
+
+        if not valid:
+            raise TypeError(
+                f"Register map entry '{self._entity_description.key}' "
+                f"at address {self.address} requires a 'new_value' of type "
+                f"{type(current_value).__name__}, "
+                f"not {type(new_value).__name__}."
+            )
+
+        return new_value

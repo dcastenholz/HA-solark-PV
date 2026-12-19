@@ -179,6 +179,9 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
 
     async def async_write_registers(self, address: int, values: list[int]) -> bool:
         """Write consecutive registers on the inverter."""
+
+        raise NotImplementedError
+
         modbus_client: SolArkModbusClient = self._runtime_data.modbus_client
 
         _LOGGER.debug("Writing to registers starting at %d: %s", address, values)
@@ -297,7 +300,7 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
 
         self.coordinator_metrics.on_shutdown()
 
-    # TODO - Combine this with the other reads of BaseEntryList.TIME_OF_USE_REGISTER_COLLECTION
+    # TODO - Combine this with the other reads of MapEntryGroups.TIME_OF_USE_REGISTER_COLLECTION
     async def async_refresh_time_of_use_registers(self) -> bool:
         """Refresh only the Time of Use registers and their calculated sensors."""
         async with self._modbus_lock:

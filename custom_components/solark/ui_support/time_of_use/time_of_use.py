@@ -1,11 +1,14 @@
 """Time of Use schedule data model."""
 
 from dataclasses import dataclass
+import logging
 from typing import Self, cast
 
-from ...data import SolArkData
+from ..._dev._dev_options import WRITING_TO_REGISTERS_ALLOWED
+from ...coordinator.coordinator import SolArkCoordinator
+from ...maps.solark_register_map import SolArkRegisterMap
 from ..helpers.battery_settings import BatterySettings
-from ..helpers.require import require_bool, require_float
+from .time_of_use_enabled import TimeOfUse_Enabled
 from .time_of_use_period import TimeOfUse_Period
 
 TimeOfUsePeriods = tuple[
@@ -17,29 +20,24 @@ TimeOfUsePeriods = tuple[
     TimeOfUse_Period,
 ]
 
+_LOGGER = logging.getLogger(__name__)
+
 
 @dataclass(slots=True)
 class TimeOfUse:
     """Represent the complete Time of Use schedule."""
 
     periods: TimeOfUsePeriods
-
-    enabled: bool
-
-    monday_enabled: bool
-    tuesday_enabled: bool
-    wednesday_enabled: bool
-    thursday_enabled: bool
-    friday_enabled: bool
-    saturday_enabled: bool
-    sunday_enabled: bool
-
+    enabled: TimeOfUse_Enabled
     battery_settings: BatterySettings
 
     def __post_init__(self) -> None:
-        """Validate the Time of Use schedule and establish parent references."""
+        """Validate the schedule and establish period parent references."""
         if not isinstance(self.battery_settings, BatterySettings):
             raise TypeError("'battery_settings' must be a BatterySettings instance.")
+
+        if not isinstance(self.enabled, TimeOfUse_Enabled):
+            raise TypeError("'enabled' must be a TimeOfUse_Enabled instance.")
 
         if not isinstance(self.periods, tuple):
             raise TypeError("'periods' must be a tuple.")
@@ -54,21 +52,6 @@ class TimeOfUse:
             if period.period != index:
                 raise ValueError(f"Expected period {index}, received period {period.period}.")
 
-        boolean_fields = {
-            "enabled": self.enabled,
-            "monday_enabled": self.monday_enabled,
-            "tuesday_enabled": self.tuesday_enabled,
-            "wednesday_enabled": self.wednesday_enabled,
-            "thursday_enabled": self.thursday_enabled,
-            "friday_enabled": self.friday_enabled,
-            "saturday_enabled": self.saturday_enabled,
-            "sunday_enabled": self.sunday_enabled,
-        }
-
-        for name, value in boolean_fields.items():
-            if not isinstance(value, bool):
-                raise TypeError(f"'{name}' must be a boolean.")
-
         # Establish parent references before validating dependent values.
         for period in self.periods:
             period.parent = self
@@ -79,51 +62,22 @@ class TimeOfUse:
 
     @property
     def enabled_days(self) -> tuple[str, ...]:
-        """Return the names of the enabled days."""
-        return tuple(
-            day
-            for day, enabled in (
-                ("monday", self.monday_enabled),
-                ("tuesday", self.tuesday_enabled),
-                ("wednesday", self.wednesday_enabled),
-                ("thursday", self.thursday_enabled),
-                ("friday", self.friday_enabled),
-                ("saturday", self.saturday_enabled),
-                ("sunday", self.sunday_enabled),
-            )
-            if enabled
-        )
+        """Return the names of the enabled weekdays."""
+        return self.enabled.enabled_days
 
     def serialize(self) -> dict[str, object]:
-        """Serialize Time of Use settings."""
+        """Serialize the complete Time of Use schedule."""
         return {
-            "enabled": self.enabled,
-            "monday_enabled": self.monday_enabled,
-            "tuesday_enabled": self.tuesday_enabled,
-            "wednesday_enabled": self.wednesday_enabled,
-            "thursday_enabled": self.thursday_enabled,
-            "friday_enabled": self.friday_enabled,
-            "saturday_enabled": self.saturday_enabled,
-            "sunday_enabled": self.sunday_enabled,
+            "enabled": self.enabled.serialize(),
             "battery_settings": self.battery_settings.serialize(),
             "periods": [period.serialize() for period in self.periods],
         }
 
     @classmethod
     def deserialize(cls, message: dict[str, object]) -> Self:
-        """Deserialize and validate Time of Use settings."""
-        if not isinstance(message, dict):
-            raise TypeError("Time of Use data must be an object.")
-
+        """Deserialize and validate the complete Time of Use schedule."""
         expected_fields = {
             "enabled",
-            "monday_enabled",
-            "tuesday_enabled",
-            "wednesday_enabled",
-            "thursday_enabled",
-            "friday_enabled",
-            "saturday_enabled",
-            "sunday_enabled",
             "battery_settings",
             "periods",
         }
@@ -131,12 +85,13 @@ class TimeOfUse:
         if set(message) != expected_fields:
             raise ValueError("Invalid Time of Use fields.")
 
-        battery_data = message["battery_settings"]
+        enabled_data = message["enabled"]
 
-        if not isinstance(battery_data, dict):
-            raise TypeError("'battery_settings' must be an object.")
+        if not isinstance(enabled_data, dict):
+            raise TypeError("'enabled' must be an object.")
 
-        battery_settings = BatterySettings.deserialize(battery_data)
+        # Use current battery specifications when validating requested settings.
+        battery_settings = BatterySettings.from_register_map()
 
         periods_data = message["periods"]
 
@@ -149,11 +104,6 @@ class TimeOfUse:
         if not all(isinstance(period, dict) for period in periods_data):
             raise TypeError("Each period must be an object.")
 
-        periods = tuple(TimeOfUse_Period.deserialize(period) for period in periods_data)
-
-        if len(periods) != 6:
-            raise ValueError("Time of Use must contain exactly six periods.")
-
         periods = cast(
             TimeOfUsePeriods,
             tuple(TimeOfUse_Period.deserialize(period) for period in periods_data),
@@ -161,76 +111,174 @@ class TimeOfUse:
 
         return cls(
             periods=periods,
-            enabled=require_bool("enabled", message["enabled"]),
-            monday_enabled=require_bool("monday_enabled", message["monday_enabled"]),
-            tuesday_enabled=require_bool("tuesday_enabled", message["tuesday_enabled"]),
-            wednesday_enabled=require_bool("wednesday_enabled", message["wednesday_enabled"]),
-            thursday_enabled=require_bool("thursday_enabled", message["thursday_enabled"]),
-            friday_enabled=require_bool("friday_enabled", message["friday_enabled"]),
-            saturday_enabled=require_bool("saturday_enabled", message["saturday_enabled"]),
-            sunday_enabled=require_bool("sunday_enabled", message["sunday_enabled"]),
+            enabled=TimeOfUse_Enabled.deserialize(enabled_data),
             battery_settings=battery_settings,
         )
 
     @classmethod
-    def from_register_map(
-        cls,
-        runtime_data: SolArkData,
-    ) -> Self:
-        """Construct the Time of Use schedule from the current sensor and register values."""
-        from ...maps.solark_sensor_map import SolArkSensorMap
-        from ..helpers.require import require_int
-        from .time_of_use_power import TimeOfUse_Power
-        from .time_of_use_time import TimeOfUse_Time
-        from .time_of_use_voltage import TimeOfUse_Voltage
-
-        register_map = runtime_data.register_map
-
+    def from_register_map(cls) -> Self:
+        """Construct the complete schedule from current register values."""
         periods = cast(
             TimeOfUsePeriods,
-            tuple(
-                TimeOfUse_Period(
-                    period=period,
-                    time=TimeOfUse_Time.deserialize(
-                        require_int(
-                            f"TIMEOFUSE_{period}_TIME",
-                            getattr(register_map, f"TIMEOFUSE_{period}_TIME").sensor_value,
-                        )
-                    ),
-                    power=TimeOfUse_Power.deserialize(
-                        require_int(
-                            f"TIMEOFUSE_{period}_POWER",
-                            getattr(register_map, f"TIMEOFUSE_{period}_POWER").sensor_value,
-                        )
-                    ),
-                    voltage=TimeOfUse_Voltage.deserialize(
-                        require_float(
-                            f"TIMEOFUSE_{period}_VOLTAGE",
-                            getattr(register_map, f"TIMEOFUSE_{period}_VOLTAGE").sensor_value,
-                        )
-                    ),
-                    soc=require_int(
-                        f"TIMEOFUSE_{period}_SOC",
-                        getattr(register_map, f"TIMEOFUSE_{period}_SOC").sensor_value,
-                    ),
-                    charge_sell=require_int(
-                        f"TIMEOFUSE_{period}_CHARGE_SELL",
-                        getattr(register_map, f"TIMEOFUSE_{period}_CHARGE_SELL").sensor_value,
-                    ),
-                )
-                for period in range(1, 7)
-            ),
+            tuple(TimeOfUse_Period.from_register_map(period) for period in range(1, 7)),
         )
 
         return cls(
             periods=periods,
-            enabled=require_bool("enabled", SolArkSensorMap.TIMEOFUSE_ENABLED.sensor_value),
-            monday_enabled=require_bool("monday_enabled", SolArkSensorMap.TIMEOFUSE_ENABLED_MONDAY.sensor_value),
-            tuesday_enabled=require_bool("tuesday_enabled", SolArkSensorMap.TIMEOFUSE_ENABLED_TUESDAY.sensor_value),
-            wednesday_enabled=require_bool("wednesday_enabled", SolArkSensorMap.TIMEOFUSE_ENABLED_WEDNESDAY.sensor_value),
-            thursday_enabled=require_bool("thursday_enabled", SolArkSensorMap.TIMEOFUSE_ENABLED_THURSDAY.sensor_value),
-            friday_enabled=require_bool("friday_enabled", SolArkSensorMap.TIMEOFUSE_ENABLED_FRIDAY.sensor_value),
-            saturday_enabled=require_bool("saturday_enabled", SolArkSensorMap.TIMEOFUSE_ENABLED_SATURDAY.sensor_value),
-            sunday_enabled=require_bool("sunday_enabled", SolArkSensorMap.TIMEOFUSE_ENABLED_SUNDAY.sensor_value),
+            enabled=TimeOfUse_Enabled.from_register_map(),
             battery_settings=BatterySettings.from_register_map(),
         )
+
+    async def write_registers(
+        self,
+        coordinator: SolArkCoordinator,
+    ) -> bool:
+        """Write and verify the Time of Use schedule."""
+        return await self.Writer(self, coordinator).write()
+
+    class Writer:
+        """Write and verify a requested Time of Use schedule."""
+
+        def __init__(
+            self,
+            requested: TimeOfUse,
+            coordinator: SolArkCoordinator,
+        ) -> None:
+            """Initialize the writer with requested and current values."""
+            self.requested = requested
+            self.coordinator = coordinator
+            self.current = TimeOfUse.from_register_map()
+
+        @property
+        def has_enabled_changes(self) -> bool:
+            """Return whether the enablement settings have changed."""
+            return self.requested.enabled.serialize() != self.current.enabled.serialize()
+
+        @property
+        def has_period_changes(self) -> bool:
+            """Return whether any period settings have changed."""
+            return any(
+                requested.serialize() != current.serialize()
+                for requested, current in zip(
+                    self.requested.periods,
+                    self.current.periods,
+                    strict=True,
+                )
+            )
+
+        def _enabled_matches(self) -> bool:
+            """Return whether the enablement settings match."""
+            return self.requested.enabled.serialize() == self.current.enabled.serialize()
+
+        def _periods_match(self) -> bool:
+            """Return whether all period settings match."""
+            return all(
+                requested.serialize() == current.serialize()
+                for requested, current in zip(
+                    self.requested.periods,
+                    self.current.periods,
+                    strict=True,
+                )
+            )
+
+        async def _write_registers(
+            self,
+            address: int,
+            current_values: list[int],
+            new_values: list[int],
+        ) -> bool:
+            """Write registers, or log the proposed write when writing is disabled."""
+            if not WRITING_TO_REGISTERS_ALLOWED:
+                _LOGGER.warning(
+                    "Register writing is disabled. Suppressing write at address %s.",
+                    address,
+                )
+                _LOGGER.debug(
+                    "Suppressed register write at address %s:\n  Current values: %s\n  Requested values: %s",
+                    address,
+                    current_values,
+                    new_values,
+                )
+                return True
+
+            return await self.coordinator.async_write_registers(
+                address,
+                new_values,
+            )
+
+        async def _write_enabled(self) -> bool:
+            """Write the Time of Use enablement register."""
+            entry = SolArkRegisterMap.TIMEOFUSE_ENABLED_RAW
+
+            current_value = entry.get_writable_value(self.current.enabled.register_value)
+            new_value = entry.get_writable_value(self.requested.enabled.register_value)
+
+            return await self._write_registers(
+                entry.address,
+                [current_value],
+                [new_value],
+            )
+
+        async def _write_periods(self) -> bool:
+            """Write all six Time of Use periods."""
+            current_values = [value for period in self.current.periods for value in period.get_writable_values()]
+            new_values = [value for period in self.requested.periods for value in period.get_writable_values()]
+
+            entry = SolArkRegisterMap.TIMEOFUSE_1_TIME
+
+            return await self._write_registers(
+                entry.address,
+                current_values,
+                new_values,
+            )
+
+        async def write(self) -> bool:
+            """Write changed settings and verify them against register readback."""
+            enabled_changed = self.has_enabled_changes
+            periods_changed = self.has_period_changes
+
+            if not enabled_changed and not periods_changed:
+                return True
+
+            if enabled_changed and not await self._write_enabled():
+                return False
+
+            if periods_changed and not await self._write_periods():
+                return False
+
+            # Refresh the coordinator to read the registers back.
+            await self.coordinator.async_refresh_time_of_use_registers()
+
+            self.current = TimeOfUse.from_register_map()
+
+            self._verify()
+
+            return True
+
+        def _verify(self) -> None:
+            """Verify readback values against the requested settings."""
+            discrepancies: list[str] = []
+
+            if not self._enabled_matches():
+                discrepancies.append(
+                    "Time of Use enablement mismatch:\n"
+                    f"  Requested: {self.requested.enabled.serialize()}\n"
+                    f"  Read back: {self.current.enabled.serialize()}"
+                )
+
+            for requested, current in zip(
+                self.requested.periods,
+                self.current.periods,
+                strict=True,
+            ):
+                if requested.serialize() != current.serialize():
+                    discrepancies.append(
+                        f"Time of Use period {requested.period} mismatch:\n"
+                        f"  Requested: {requested.serialize()}\n"
+                        f"  Read back: {current.serialize()}"
+                    )
+
+            if discrepancies:
+                message = "Time of Use register verification failed:\n" + "\n".join(discrepancies)
+                _LOGGER.error(message)
+                raise RuntimeError(message)

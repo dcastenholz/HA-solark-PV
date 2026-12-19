@@ -6,6 +6,7 @@ if TYPE_CHECKING:
     from ..config.config_data import ConfigData
 
 USE_TEST_CONFIG_VALUES: bool = True
+WRITING_TO_REGISTERS_ALLOWED = False
 
 
 class DevOptions_ConfigData_DebugValues:

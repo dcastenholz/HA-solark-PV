@@ -18,7 +18,6 @@ from ..map.entry.register_entry import (
     GridVoltageEntry,
     PowerEntry,
     PVVoltageEntry,
-    RawBitFieldEntry,
     RawInfoEntry,
     RawValueEntry,
     RawValueSystemTimeEntry,
@@ -26,6 +25,7 @@ from ..map.entry.register_entry import (
     SOCEntry,
     TemperatureEntry,
     TimeOfUse_ChargeSellEntry,
+    TimeOfUse_EnabledEntry,
     TimeOfUse_TimeEntry,
 )
 from ..map.entry.register_map_entry import RegisterMapEntry
@@ -41,8 +41,8 @@ class SolArkRegisterMap(RegisterMap):
     INFO_FIRMWARE_S = RawInfoEntry(address=11, key="info_firmware_s", name="Firmware S", icon="mdi:information-outline")
     INFO_FIRMWARE_M = RawInfoEntry(address=13, key="info_firmware_m", name="Firmware Control Board", icon="mdi:information-outline")
     INFO_FIRMWARE_C = RawInfoEntry(address=14, key="info_firmware_c", name="Firmware Communication Board", icon="mdi:information-outline")
-    # TODO - Check this. Value is too high.
-    INFO_RATED_POWER = PowerEntry(address=16, key="info_rated_power", scale=0.1, name="Rated Power", icon="mdi:solar-power", data_type=DataType.UINT32, entity_category=EntityCategory.DIAGNOSTIC)
+    # TODO - Check this. Value is too high. Also should be RAW value and sensor should be float with scale=0.1
+    INFO_RATED_POWER = PowerEntry(address=16, key="info_rated_power", name="Rated Power", icon="mdi:solar-power", data_type=DataType.UINT32, entity_category=EntityCategory.DIAGNOSTIC)
     INFO_MPPT_PHASE_COUNTS_RAW = RawInfoEntry(address=18, key="info_mppt_phase_raw", name="MPPT & Phase")
 
     SYSTEM_TIME_YM_RAW = RawValueSystemTimeEntry(address=22, key="system_time_ym_raw", name="System Time Year Month")
@@ -152,7 +152,7 @@ class SolArkRegisterMap(RegisterMap):
     # ----------------------------
     # Time of use
     # ----------------------------
-    TIMEOFUSE_ENABLED_RAW = RawBitFieldEntry(address=248, key="timeofuse_enabled_raw", name="Time of Use Enabled Raw Value")
+    TIMEOFUSE_ENABLED_RAW = TimeOfUse_EnabledEntry(address=248, key="timeofuse_enabled_raw", name="Time of Use Enabled Raw Value")
 
     TIMEOFUSE_1_TIME = TimeOfUse_TimeEntry(address=250, key="timeofuse_1_time", name="Time of Use 1 Time")
     TIMEOFUSE_2_TIME = TimeOfUse_TimeEntry(address=251, key="timeofuse_2_time", name="Time of Use 2 Time")

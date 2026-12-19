@@ -74,6 +74,7 @@ class MapEntryGroups:
         SolArkMetricsMap.MIN_DATA_UPDATE_DURATION,
     ]
 
+    # TODO - Consider moving to TimeOfUse classes
     TIME_OF_USE_SENSORS: list[MapEntry] = [
         SolArkSensorMap.TIMEOFUSE_ENABLED,
         SolArkSensorMap.TIMEOFUSE_ENABLED_MONDAY,
@@ -85,12 +86,14 @@ class MapEntryGroups:
         SolArkSensorMap.TIMEOFUSE_ENABLED_SUNDAY,
     ]
 
+    # TODO - Consider moving to TimeOfUse classes
     TIME_OF_USE_REGISTER_COLLECTION = RegisterCollection(
         ranges=[
             RegisterRange(SolArkRegisterMap.TIMEOFUSE_1_TIME, SolArkRegisterMap.TIMEOFUSE_6_CHARGE_SELL),  # R250 - R279
         ]
     )
 
+    # TODO - Consider moving to TimeOfUse classes
     TIME_OF_USE_ALL_SENSORS: list[MapEntry] = TIME_OF_USE_SENSORS + TIME_OF_USE_REGISTER_COLLECTION.as_list
 
     # These ranges are set up to read up to 125 registers per read which is the Modbus max.

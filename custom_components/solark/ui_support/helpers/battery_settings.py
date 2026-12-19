@@ -21,12 +21,12 @@ class BatterySettings:
     @property
     def max_charge_power(self) -> int:
         """Return the maximum permitted battery charging power in watts."""
-        return int(self.max_charge_current * self.nominal_voltage) // 10 * 10
+        return int(self.max_charge_current * self.nominal_voltage) // 100 * 100
 
     @property
     def max_sell_power(self) -> int:
         """Return the maximum permitted battery selling power in watts."""
-        return int(self.max_discharge_current * self.nominal_voltage) // 10 * 10
+        return int(self.max_discharge_current * self.nominal_voltage) // 100 * 100
 
     def __post_init__(self) -> None:
         """Validate battery specifications."""
@@ -55,22 +55,10 @@ class BatterySettings:
     def from_register_map(cls) -> Self:
         """Construct BatterySettings from current sensor and register values."""
         return cls(
-            battery_measurement_mode=require_int(
-                "battery_measurement_mode",
-                SolArkSensorMap.BATT_MEASURE_MODE.sensor_value,
-            ),
-            max_charge_current=require_int(
-                "max_charge_current",
-                SolArkRegisterMap.BATT_MAX_CHARGE_C.sensor_value,
-            ),
-            max_discharge_current=require_int(
-                "max_discharge_current",
-                SolArkRegisterMap.BATT_MAX_DISCHARGE_C.sensor_value,
-            ),
-            nominal_voltage=require_float(
-                "nominal_voltage",
-                SolArkRegisterMap.BATT_V.sensor_value,
-            ),
+            battery_measurement_mode=require_int("battery_measurement_mode", SolArkSensorMap.BATT_MEASURE_MODE.sensor_value),
+            max_charge_current=require_int("max_charge_current", SolArkRegisterMap.BATT_MAX_CHARGE_C.sensor_value),
+            max_discharge_current=require_int("max_discharge_current", SolArkRegisterMap.BATT_MAX_DISCHARGE_C.sensor_value),
+            nominal_voltage=require_float("nominal_voltage", SolArkRegisterMap.BATT_V.sensor_value),
         )
 
     def serialize(self) -> dict[str, int]:
@@ -81,28 +69,29 @@ class BatterySettings:
             "max_sell_power": self.max_sell_power,
         }
 
-    @classmethod
-    def deserialize(
-        cls,
-        data: dict[str, object],
-    ) -> Self:
-        """Deserialize and validate the battery settings."""
-        if not isinstance(data, dict):
-            raise TypeError("Battery Settings data must be an object.")
+    # For now, the BatterySettings class is used to pass the UI the values. It is read-only, so no deserialize method is required.
+    # @classmethod
+    # def deserialize(
+    #     cls,
+    #     data: dict[str, object],
+    # ) -> Self:
+    #     """Deserialize and validate the battery settings."""
+    #     if not isinstance(data, dict):
+    #         raise TypeError("Battery Settings data must be an object.")
 
-        expected_fields = {
-            "battery_measurement_mode",
-            "max_charge_power",
-            "max_sell_power",
-        }
+    #     expected_fields = {
+    #         "battery_measurement_mode",
+    #         "max_charge_power",
+    #         "max_sell_power",
+    #     }
 
-        if set(data) != expected_fields:
-            raise ValueError("Invalid Battery Settings fields.")
+    #     if set(data) != expected_fields:
+    #         raise ValueError("Invalid Battery Settings fields.")
 
-        return cls(
-            # We are not using the deserialized battery_measurement_mode value. This means that the UI cannot change it here.
-            battery_measurement_mode=require_int("battery_measurement_mode", SolArkSensorMap.BATT_MEASURE_MODE.sensor_value),
-            max_charge_current=require_int("max_charge_power", data["max_charge_power"]),
-            max_discharge_current=require_int("max_discharge_current", data["max_discharge_current"]),
-            nominal_voltage=require_float("nominal_voltage", SolArkRegisterMap.BATT_V.sensor_value),
-        )
+    #     return cls(
+    #         # We are not using the deserialized battery_measurement_mode value. This means that the UI cannot change it here.
+    #         battery_measurement_mode=require_int("battery_measurement_mode", SolArkSensorMap.BATT_MEASURE_MODE.sensor_value),
+    #         max_charge_current=require_int("max_charge_power", data["max_charge_power"]),
+    #         max_discharge_current=require_int("max_discharge_power", data["max_discharge_power"]),
+    #         nominal_voltage=require_float("nominal_voltage", SolArkRegisterMap.BATT_V.sensor_value),
+    #     )

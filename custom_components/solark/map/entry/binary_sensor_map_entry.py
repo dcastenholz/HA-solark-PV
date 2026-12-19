@@ -70,21 +70,6 @@ class TimeOfUse_EnabledEntry(BinarySensorMapEntry):
         """Calculate the enabled state from the selected register bit."""
         self._sensor_value = runtime_data.register_map.TIMEOFUSE_ENABLED_RAW.get_bit(self.enabled_index)
 
-    # @property
-    # def day_of_week(self) -> str | None:
-    #     """Return the selected weekday, or None for overall enable."""
-    #     return self.DAYS_OF_WEEK.get(self.enabled_index)
-
-    # DAYS_OF_WEEK = {
-    #     1: "Monday",
-    #     2: "Tuesday",
-    #     3: "Wednesday",
-    #     4: "Thursday",
-    #     5: "Friday",
-    #     6: "Saturday",
-    #     7: "Sunday",
-    # }
-
 
 class MetricsSuccessFailureEntry(BinarySensorMapEntry):
     """Binary sensor entry backed by coordinator metric success values."""
