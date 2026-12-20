@@ -19,8 +19,10 @@ import type { TimeOfUse } from "../types/time_of_use.js";
 import { solarkStyles } from "../styles/solark.styles.js";
 import { solArkTimeOfUseStyles } from "../styles/solark-time-of-use.styles.js";
 
+import "./solark-time-of-use-enabled.js";
 import "./solark-time-of-use-period.js";
 
+import type { TimeOfUseEnabledChange } from "./solark-time-of-use-enabled.js";
 import type { TimeOfUsePeriodChange } from "./solark-time-of-use-period.js";
 
 type TimeOfUseTranslations = Partial<
@@ -93,7 +95,10 @@ export class SolArkTimeOfUse extends LitElement {
 
             this._translationLanguage = language;
         } catch (error) {
-            console.error("[SolArk Time of Use] Could not load translations:", error);
+            console.error(
+                "[SolArk Time of Use] Could not load translations:",
+                error,
+            );
         }
     }
 
@@ -132,6 +137,9 @@ export class SolArkTimeOfUse extends LitElement {
     private _copySettings(settings: TimeOfUse): TimeOfUse {
         return {
             ...settings,
+            enabled: {
+                ...settings.enabled,
+            },
             battery_settings: {
                 ...settings.battery_settings,
             },
@@ -189,6 +197,24 @@ export class SolArkTimeOfUse extends LitElement {
                 this._loading = false;
             }
         }
+    }
+
+    private _updateEnabled(
+        event: CustomEvent<TimeOfUseEnabledChange>,
+    ): void {
+        if (!this._draft) return;
+
+        const { field, value } = event.detail;
+
+        this._draft = {
+            ...this._draft,
+            enabled: {
+                ...this._draft.enabled,
+                [field]: value,
+            },
+        };
+
+        this._error = undefined;
     }
 
     private _updatePeriod(
@@ -312,6 +338,13 @@ export class SolArkTimeOfUse extends LitElement {
         )}
             >
                 <div class="content">
+                    <solark-time-of-use-enabled
+                        .enabled=${this._draft.enabled}
+                        .disabled=${this._saving || this._loading}
+                        .translations=${this._translations}
+                        @enabled-changed=${this._updateEnabled}
+                    ></solark-time-of-use-enabled>
+
                     <div class="mode">
                         ${this._t(
             "ui_panel",
@@ -322,7 +355,10 @@ export class SolArkTimeOfUse extends LitElement {
                             ${this._t(
             "entity",
             `sensor.battery_measurement_mode_values.state.${this._draft.battery_settings.battery_measurement_mode}`,
-            String(this._draft.battery_settings.battery_measurement_mode),
+            String(
+                this._draft.battery_settings
+                    .battery_measurement_mode,
+            ),
         )}
                         </strong>
                     </div>

@@ -156,7 +156,15 @@
       "no_response": "No response received yet.",
       "load_failed": "Could not load Time of Use settings.",
       "load_error": "Could not load Time of Use settings: {error}",
-      "save_error": "Could not save Time of Use settings: {error}"
+      "save_error": "Could not save Time of Use settings: {error}",
+      "enabled": "Enable Time of Use",
+      "sunday": "Sunday",
+      "monday": "Monday",
+      "tuesday": "Tuesday",
+      "wednesday": "Wednesday",
+      "thursday": "Thursday",
+      "friday": "Friday",
+      "saturday": "Saturday"
     }
   }
 }
