@@ -7,7 +7,7 @@ from typing import Any
 
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from ..config.config_schema import CONF_OPTION_READ_TIME_OF_USE_REGISTERS
+from ..config.config_schema import CONF_OPTION_ENABLE_REGISTER_WRITES, CONF_OPTION_READ_TIME_OF_USE_REGISTERS
 from ..data import SolArkData
 from ..helpers.entity_registry_helper import EntityRegistryHelper
 from ..map.entry.map_entry_data_type import SensorValue
@@ -180,9 +180,13 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
     async def async_write_registers(self, address: int, values: list[int]) -> bool:
         """Write consecutive registers on the inverter."""
 
-        raise NotImplementedError
+        if not self.register_writes_enabled:
+            _LOGGER.warning("Register write rejected because register writes are disabled in integration options.")
+            return False
 
         modbus_client: SolArkModbusClient = self._runtime_data.modbus_client
+
+        raise NotImplementedError
 
         _LOGGER.debug("Writing to registers starting at %d: %s", address, values)
         try:
@@ -338,3 +342,8 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
 
             _LOGGER.debug("Refreshed %d Time of Use entities", len(updates))
             return True
+
+    @property
+    def register_writes_enabled(self) -> bool:
+        """Return whether register writes are enabled in the integration options."""
+        return self._runtime_data.config_entry.options.get(CONF_OPTION_ENABLE_REGISTER_WRITES, False)

@@ -16,7 +16,8 @@ Home Assistant Version  Pymodbus Version   Python Version
 2025.7                  3.9.2              3.13
 2025.9                  3.11.0 - 3.11.1    3.13
 2025.10                 3.11.2             3.13
-
+2026.3                  3.11.2             3.13
+2026.7.0                3.13.1             3.14
 """
 
 # TODO - Keep this in sync with the manifest and README regarding supported PyModbus versions.

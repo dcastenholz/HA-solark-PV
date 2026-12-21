@@ -39,7 +39,9 @@ class ModbusDecodeError(RuntimeError):
 class SolArkModbusClient:
     """Thread-safe wrapper for reading inverter data from Modbus using register dictionary."""
 
-    def __init__(self, config: ModbusConfig, register_map: SolArkRegisterMap, max_registers_per_read: int) -> None:
+    def __init__(
+        self, config: ModbusConfig, register_map: SolArkRegisterMap, max_registers_per_read: int, enable_writing: bool = False
+    ) -> None:
         """Initialize the Modbus hub."""
         if config.connection_type == ConnectionType.TCP:
             self._client = ModbusClientWrapper(host=config.host, port=config.port)
@@ -52,6 +54,7 @@ class SolArkModbusClient:
         self.max_registers_per_read = max_registers_per_read
         self._connected = False
         self._stopped = False
+        self._enable_writing = enable_writing
 
     # ---- Connection handling ----
     def _ensure_connected(self) -> None:
@@ -215,6 +218,10 @@ class SolArkModbusClient:
         Catch and handle common exceptions by returning error.
         Should not return NONE, and bubbles up ONLY unexpected exceptions.
         """
+
+        if not self._enable_writing:
+            return ModbusResponseError(RuntimeError("Register writes are disabled in the Modbus client."))
+
         with self._lock:
             try:
                 self._ensure_connected()
@@ -237,8 +244,13 @@ class SolArkModbusClient:
 
             return response
 
+    # TODO - eliminate if not used.
     def write_register_bits(self, address: int, bit_values: SetBitValues) -> ModbusResponse:
         """Read a register, update the specified bits, and write the result."""
+
+        if not self._enable_writing:
+            return ModbusResponseError(RuntimeError("Register writes are disabled in the Modbus client."))
+
         with self._lock:
             response = self._read_holding_registers(address, count=1)
 
@@ -271,6 +283,10 @@ class SolArkModbusClient:
         Catch and handle common exceptions by returning error.
         Should not return NONE, and bubbles up ONLY unexpected exceptions.
         """
+
+        if not self._enable_writing:
+            return ModbusResponseError(RuntimeError("Register writes are disabled in the Modbus client."))
+
         return self.write_registers(address, [value])
 
     def close(self) -> None:
