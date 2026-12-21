@@ -7,9 +7,19 @@
     }
   },
   "[typescript]": {
-    "editor.defaultFormatter": "vscode.typescript-language-features",
-    "editor.formatOnSave": true
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true,
+    "editor.insertSpaces": false,
+    "editor.tabSize": 1
   },
+  "[javascript]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true,
+    "editor.insertSpaces": false,
+    "editor.tabSize": 1
+  },
+  "prettier.embeddedLanguageFormatting": "auto",
+
   "python.analysis.languageServerMode": "default",
   "python.analysis.indexing": true,
   "python.analysis.userFileIndexingLimit": -1,
