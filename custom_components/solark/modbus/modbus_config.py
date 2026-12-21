@@ -6,7 +6,7 @@ import re
 import socket
 from typing import TYPE_CHECKING
 
-import voluptuous as vol
+import probatio
 
 from ..config.config_connection_type import ConnectionType
 from ..const import MAX_DEVICE_ID, MAX_PORT_NUMBER
@@ -30,7 +30,7 @@ class ModbusConfig:
     # Serial
     serial_port: str | None
 
-    def __init__(self, config_data: "ConfigData"):
+    def __init__(self, config_data: ConfigData):
         """Initialize Modbus settings from config data."""
         self.name = config_data.name
         self.device_id = config_data.device_id
@@ -47,7 +47,7 @@ class ModbusConfig:
 def validate_tcp_host_1(value: str) -> str:
     """Validate a hostname usable by a TCP Modbus client."""
     if not isinstance(value, str) or not value.strip():
-        raise vol.Invalid("invalid_host")
+        raise probatio.Invalid("invalid_host")
 
     host = value.strip()
 
@@ -55,7 +55,7 @@ def validate_tcp_host_1(value: str) -> str:
         # Try resolving the hostname/IP using the system resolver
         socket.getaddrinfo(host, None)
     except socket.gaierror as err:
-        raise vol.Invalid("invalid_host") from err
+        raise probatio.Invalid("invalid_host") from err
 
     return host
 
@@ -111,7 +111,7 @@ def is_valid_rtu_port(rtu_port: str) -> bool:
 
 def rtu_port_exists(rtu_port: str) -> bool:
     """Return True if the serial port exists on this system."""
-    # TODO - Should we add this in???
+    # TODO - Should we add a call to this method in ConfigFlow.async_step_rtu()? Or maybe list ports for user?
     try:
         from serial.tools import list_ports
     except ImportError:
