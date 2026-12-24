@@ -9,6 +9,7 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import EntityCategory
 
 from ..._entity_description.sensor_entity_description import NativeUnit
+from ...ui_support.helpers.battery_settings import BatterySettings
 from .map_entry import MapEntry_OptionalArgs
 from .map_entry_data_type import DataType, NumericRegisterValueType
 from .register_map_entry import RegisterMapEntry
@@ -21,6 +22,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 # TODO - Disperse these classes into 2 or 3 files.
+# TODO - Move to same file as RegisterMapEntry
 class RegisterEntryOptional(MapEntry_OptionalArgs, TypedDict, total=False):
     """Optional keyword arguments for register-backed map entries."""
 
@@ -32,6 +34,8 @@ class RegisterEntryOptional(MapEntry_OptionalArgs, TypedDict, total=False):
 
     scale: float
     offset: int
+
+    writable: bool
 
 
 # ----------------------------------
@@ -318,18 +322,6 @@ class BatteryVoltageEntry(RegisterFloatEntry):
         "state_class": SensorStateClass.MEASUREMENT,
     }
 
-    def get_writable_value(self, new_value: float) -> int:
-        """Validate and encode a battery voltage for register writing."""
-        new_value = self.validate_new_value_type(new_value)
-
-        if not math.isfinite(new_value):
-            raise ValueError("Battery voltage must be finite.")
-
-        if self.scale == 0:
-            raise ValueError("Battery voltage register scale cannot be zero.")
-
-        return round(new_value / self.scale + self.offset)
-
 
 # ----------------------------
 # PV Voltage
@@ -413,10 +405,6 @@ class PowerEntry(RegisterIntEntry):
         "state_class": SensorStateClass.MEASUREMENT,
     }
 
-    def get_writable_value(self, new_value: int) -> int:
-        """Validate and encode a power value for register writing."""
-        return self.validate_new_value_type(new_value)
-
 
 # ----------------------------
 # Energy
@@ -486,18 +474,9 @@ class SOCEntry(RegisterIntEntry):
         "state_class": SensorStateClass.MEASUREMENT,
     }
 
-    def get_writable_value(self, new_value: int) -> int:
-        """Validate and encode a state of charge value for register writing."""
-        new_value = self.validate_new_value_type(new_value)
-
-        if not 0 <= new_value <= 100:
-            raise ValueError("State of charge must be between 0 and 100.")
-
-        return new_value
-
 
 # ----------------------------
-# Raw Value
+# Time of Use Enabled
 # ----------------------------
 class TimeOfUse_EnabledEntry(RegisterBitFieldEntry):
     """Values read from registers that are NOT normally displayed in UI screens.
@@ -511,17 +490,20 @@ class TimeOfUse_EnabledEntry(RegisterBitFieldEntry):
         "name_prefix": "Raw Bitfield: ",
     }
 
-    def get_writable_value(self, new_value: int) -> int:
-        """Validate and encode Time of Use enablement bits for register writing."""
+    def encode_sensor_value_to_register_values(self, value: int) -> list[int]:
+        """Encode a sensor value as one or more Modbus register values."""
         current_value = self.require_sensor_value()
-        new_value = self.validate_new_value_type(new_value)
 
-        if not 0 <= new_value <= 0xFF:
+        if not 0 <= value <= 0xFF:
             raise ValueError("Time of Use enablement must fit within 8 bits.")
 
         register_mask = (1 << self.bit_width) - 1
+        preserved_bits = current_value & register_mask & ~0xFF
 
-        return (current_value & register_mask & ~0xFF) | new_value
+        return [preserved_bits | value]
+
+    def validate_encoded_values(self, values: list[int]) -> None:
+        """Validate encoded register values before writing."""
 
 
 # ----------------------------
@@ -533,18 +515,103 @@ class TimeOfUse_TimeEntry(RegisterIntEntry):
     DEFAULTS = {
         "icon": "mdi:clock-outline",
         "sensor_class": SensorClass.TIME_OF_USE_TIME,
+        "writable": True,
     }
 
-    def get_writable_value(self, new_value: int) -> int:
-        """Validate and encode a Time of Use time for register writing."""
-        new_value = self.validate_new_value_type(new_value)
+    def encode_sensor_value_to_register_values(self, value: int) -> list[int]:
+        """Encode a sensor value as one or more Modbus register values."""
+        return [value]
 
-        hours, minutes = divmod(new_value, 100)
+    def validate_encoded_values(self, values: list[int]) -> None:
+        """Validate encoded register values before writing."""
+        hours, minutes = divmod(values[0], 100)
 
         if not 0 <= hours <= 23 or not 0 <= minutes <= 59:
             raise ValueError("Time must be between 0000 and 2359 in HHMM format.")
 
-        return new_value
+
+# ----------------------------
+# Time of Use Power
+# ----------------------------
+class TimeOfUse_PowerEntry(PowerEntry):
+    """Register entry for time-of-use power values."""
+
+    battery_settings: BatterySettings = BatterySettings.from_register_map()
+    charge_sell: int
+
+    def encode_sensor_value_to_register_values(self, value: int) -> list[int]:
+        """Encode a sensor value as one or more Modbus register values."""
+        return [value]
+
+    def validate_encoded_values(self, values: list[int]) -> None:
+        """Validate encoded register values before writing."""
+
+        xxx   charging: bool = True
+        selling: bool = True
+
+        if charging and not(0 <= values[0] <= self.battery_settings.max_charge_power):
+            raise ValueError(f"Time of Use charge power must be between 0 and {self.battery_settings.max_charge_power}.")
+
+        if selling and not 0 <= values[0] <= self.battery_settings.max_sell_power:
+            raise ValueError(f"Time of Use charge power must be between 0 and {self.battery_settings.max_sell_power}.")
+
+
+
+# ----------------------------
+# Time of Use Voltage
+# ----------------------------
+class TimeOfUse_VoltageEntry(BatteryVoltageEntry):
+    """Register entry for time-of-use voltage values."""
+
+    battery_settings: BatterySettings = BatterySettings.from_register_map()
+
+    def encode_sensor_value_to_register_values(self, value: float) -> list[int]:
+        """Encode a sensor value as one or more Modbus register values."""
+
+        if not math.isfinite(value):
+            raise ValueError("Battery voltage must be finite.")
+
+        if self.scale == 0:
+            raise ValueError("Battery voltage scale cannot be zero.")
+
+        return [round(value / self.scale + self.offset)]
+
+    def validate_encoded_values(self, values: list[int]) -> None:
+        """Validate encoded register values before writing."""
+
+        min_value: float = max(self.battery_settings.battery_low_voltage, self.battery_settings.min_operating_voltage)
+        max_value: float = self.battery_settings.max_operating_voltage
+
+        if values[0] < max_value:
+            raise ValueError(f"Time of Use battery voltage too low. Must be at least {min_value} Volts.")
+
+        if values[0] > min_value:
+            raise ValueError(f"Time of Use battery voltage too high. Must be no greater than {max_value} Volts.")
+
+
+# ----------------------------
+# Time of Use State-of-charge
+# ----------------------------
+class TimeOfUse_SOC(SOCEntry):
+    """Register entry for time-of-use voltage values."""
+
+    battery_settings: BatterySettings = BatterySettings.from_register_map()
+
+    def encode_sensor_value_to_register_values(self, value: int) -> list[int]:
+        """Encode a sensor value as one or more Modbus register values."""
+        return [value]
+
+    def validate_encoded_values(self, values: list[int]) -> None:
+        """Validate encoded register values before writing."""
+
+        min_value: int = self.battery_settings.battery_low_soc
+        max_value: int = 100
+
+        if values[0] < max_value:
+            raise ValueError(f"Time of Use battery soc too low. Must be at least {min_value}%.")
+
+        if values[0] > min_value:
+            raise ValueError(f"Time of Use battery soc too high. Must be no greater than {max_value}%.")
 
 
 # ----------------------------
@@ -562,6 +629,7 @@ class TimeOfUse_ChargeSellEntry(RegisterBitFieldEntry):
     DEFAULTS = {
         "state_class": None,
         "sensor_class": SensorClass.TIME_OF_USE_CHARGE_SELL,
+        "writable": True,
     }
 
     @property
@@ -571,19 +639,24 @@ class TimeOfUse_ChargeSellEntry(RegisterBitFieldEntry):
         bit1 = self.get_bit(1)
         return None if bit0 is None or bit1 is None else int(bit0) | (int(bit1) << 1)
 
-    def get_writable_value(self, new_value: int) -> int:
-        """Validate and encode a Time of Use charge/sell value for register writing."""
+    def encode_sensor_value_to_register_values(self, value: int) -> list[int]:
+        """Encode a sensor value as one or more Modbus register values."""
         current_value = self.require_sensor_value()
-        new_value = self.validate_new_value_type(new_value)
-
-        if new_value == 3:
-            raise ValueError(
-                "Per SolArk docs: NOTE: DO NOT ENABLE BOTH CHARGE AND SELL BOXES DURING ANY TIME BLOCK, BECAUSE IT MAY CAUSE UNINTENDED BEHAVIOR."
-            )
-
-        if not 0 <= new_value <= 2:
-            raise ValueError("Time of Use charge/sell value must be between 0 and 2.")
 
         register_mask = (1 << self.bit_width) - 1
 
-        return (current_value & register_mask & ~0x03) | new_value
+        return [(current_value & register_mask & ~0x03) | value]
+
+    def validate_encoded_values(self, values: list[int]) -> None:
+        """Validate the encoded Time of Use charge/sell register value."""
+        field_value = values[0] & 0x03
+
+        if field_value == 3:
+            raise ValueError(
+                "Per SolArk docs: NOTE: DO NOT ENABLE BOTH CHARGE AND SELL BOXES "
+                "DURING ANY TIME BLOCK, BECAUSE IT MAY CAUSE UNINTENDED BEHAVIOR."
+            )
+
+        if not 0 <= field_value <= 2:
+            raise ValueError("Time of Use charge/sell value must be between 0 and 2.")
+
