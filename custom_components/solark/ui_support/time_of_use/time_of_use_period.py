@@ -204,35 +204,13 @@ class TimeOfUse_Period:
             ),
         )
 
-    # TODO - Get rid of unused properties and methods
-    def get_register_changes(
+    def get_writable_register_values(
         self,
-        current: Self,
-    ) -> list[tuple[RegisterMapEntry[Any], bool | int | float]]:
-        """Return register entries changed from the current period values."""
-        if self.period != current.period:
-            raise ValueError("Cannot compare different Time of Use periods.")
-
-        changes: list[tuple[RegisterMapEntry[Any], bool | int | float]] = []
-
-        for entry, requested, existing in zip(
-            _REGISTER_ENTRIES[self.period - 1],
-            self._register_values(),
-            current._register_values(),
-            strict=True,
-        ):
-            if requested != existing:
-                changes.append((entry, requested))
-
-        return changes
-
-    def get_writable_values(self) -> list[int]:
-        """Return the encoded register values for this period."""
-
-        # TODO - Verify that the registers are ordered by register number.
+    ) -> list[tuple[RegisterMapEntry[Any], list[int]]]:
+        """Return register entries and their encoded values."""
         return [
-            entry.get_writable_value(new_value)
-            for entry, new_value in zip(
+            (entry, entry.get_register_value(value))
+            for entry, value in zip(
                 _REGISTER_ENTRIES[self.period - 1],
                 self._register_values(),
                 strict=True,
