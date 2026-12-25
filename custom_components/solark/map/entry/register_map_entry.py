@@ -56,20 +56,6 @@ class RegisterMapEntry[TSensorValue: SensorValueType](
 
         return value
 
-    # def get_register_value(self, new_value: TSensorValue) -> RegisterValues:
-    #     """Return a single encoded register address/value pair."""
-    #     register_values = self.get_register_values(new_value)
-
-    #     if len(register_values.values) != 1:
-    #         raise ValueError(
-    #             f"Register map entry '{self.key}' at address "
-    #             f"{self.address} contains {len(register_values.values)} registers. "
-    #             f"Use {type(self).__name__}."
-    #             f"{self.get_register_values.__name__}() instead."
-    #         )
-
-    #     return register_values[0]
-
     def get_register_values(self, new_value: TSensorValue) -> RegisterValues:
         """Return encoded register address/value pairs."""
         if self.writer is None:
@@ -84,20 +70,11 @@ class RegisterMapEntry[TSensorValue: SensorValueType](
     # ----------------------------
     # Implement for all writable register map entries.
     # ----------------------------
-    def encode_sensor_value_to_register_values(self, value: TSensorValue) -> list[int]:
+    def encode_and_validate_sensor_value_to_register_values(self, value: TSensorValue) -> list[int]:
         """Encode a sensor value as one or more Modbus register values."""
         raise NotImplementedError(
             f"{type(self).__name__}."
-            f"{self.encode_sensor_value_to_register_values.__name__}() "
-            f"must be implemented for register map entry '{self.key}' "
-            f"at address {self.address}."
-        )
-
-    def validate_encoded_values(self, values: list[int]) -> None:
-        """Validate encoded register values before writing."""
-        raise NotImplementedError(
-            f"{type(self).__name__}."
-            f"{self.validate_encoded_values.__name__}() "
+            f"{self.encode_and_validate_sensor_value_to_register_values.__name__}() "
             f"must be implemented for register map entry '{self.key}' "
             f"at address {self.address}."
         )

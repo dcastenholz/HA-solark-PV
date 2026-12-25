@@ -92,7 +92,8 @@ class TimeOfUse:
         if not isinstance(enabled_data, dict):
             raise TypeError("'enabled' must be an object.")
 
-        # Use current battery specifications when validating requested settings.
+        # Always use the inverter's current battery specifications.
+        # Never trust battery settings supplied by the client.
         battery_settings = BatterySettings.from_register_map()
 
         periods_data = message["periods"]
@@ -131,11 +132,9 @@ class TimeOfUse:
             battery_settings=BatterySettings.from_register_map(),
         )
 
-    async def write_registers(
-        self,
-        coordinator: SolArkCoordinator,
-    ) -> bool:
+    async def write_registers(self, coordinator: SolArkCoordinator) -> bool:
         """Write and verify the Time of Use schedule."""
+
         return await self.Writer(self, coordinator).write_time_of_use_registers()
 
     class Writer:
@@ -161,21 +160,6 @@ class TimeOfUse:
             """Return whether any period settings have changed."""
             return any(
                 requested.serialize() != current.serialize()
-                for requested, current in zip(
-                    self.requested.periods,
-                    self.current.periods,
-                    strict=True,
-                )
-            )
-
-        def _enabled_matches(self) -> bool:
-            """Return whether the enablement settings match."""
-            return self.requested.enabled.serialize() == self.current.enabled.serialize()
-
-        def _periods_match(self) -> bool:
-            """Return whether all period settings match."""
-            return all(
-                requested.serialize() == current.serialize()
                 for requested, current in zip(
                     self.requested.periods,
                     self.current.periods,
@@ -277,7 +261,7 @@ class TimeOfUse:
             """Verify readback values against the requested settings."""
             discrepancies: list[str] = []
 
-            if not self._enabled_matches():
+            if self.has_enabled_changes:
                 discrepancies.append(
                     "Time of Use enablement mismatch:\n"
                     f"  Requested: {self.requested.enabled.serialize()}\n"

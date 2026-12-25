@@ -493,20 +493,18 @@ class TimeOfUse_EnabledEntry(RegisterBitFieldEntry):
         "writable": True,
     }
 
-    def encode_sensor_value_to_register_values(self, value: int) -> list[int]:
+    def encode_and_validate_sensor_value_to_register_values(self, value: int) -> list[int]:
         """Encode a sensor value as one or more Modbus register values."""
         current_value = self.require_sensor_value()
 
         if not 0 <= value <= 0xFF:
+            # TODO - Better error message!
             raise ValueError("Time of Use enablement must fit within 8 bits.")
 
         register_mask = (1 << self.bit_width) - 1
         preserved_bits = current_value & register_mask & ~0xFF
 
         return [preserved_bits | value]
-
-    def validate_encoded_values(self, values: list[int]) -> None:
-        """Validate encoded register values before writing."""
 
 
 # ----------------------------
@@ -523,17 +521,17 @@ class TimeOfUse_TimeEntry(TimeOfUsePeriodMixin, RegisterIntEntry):
         "sensor_class": SensorClass.TIME_OF_USE_TIME,
     }
 
-    def encode_sensor_value_to_register_values(self, value: int) -> list[int]:
+    def encode_and_validate_sensor_value_to_register_values(self, value: int) -> list[int]:
         """Encode a sensor value as one or more Modbus register values."""
-        return [value]
 
-    def validate_encoded_values(self, values: list[int]) -> None:
         """Validate encoded register values before writing."""
-        hours, minutes = divmod(values[0], 100)
+        hours, minutes = divmod(value, 100)
 
         if not 0 <= hours <= 23 or not 0 <= minutes <= 59:
             # TODO - Fix error message. Use 00:00 AM to 11:59 PM
-            raise ValueError("Time must be between 0000 and 2359 in HHMM format.")
+            raise ValueError("Period {self.period} Starting Time must be between 0000 and 2359 in HHMM format.")
+
+        return [value]
 
 
 # ----------------------------
@@ -547,11 +545,9 @@ class TimeOfUse_PowerEntry(TimeOfUsePeriodMixin, PowerEntry):
 
     charge_sell: int
 
-    def encode_sensor_value_to_register_values(self, value: int) -> list[int]:
+    def encode_and_validate_sensor_value_to_register_values(self, value: int) -> list[int]:
         """Encode a sensor value as one or more Modbus register values."""
-        return [value]
 
-    def validate_encoded_values(self, values: list[int]) -> None:
         """Validate encoded register values before writing."""
         from ...ui_support.time_of_use.time_of_use_period import _REGISTER_ENTRIES  # noqa: PLC0415
 
@@ -561,11 +557,13 @@ class TimeOfUse_PowerEntry(TimeOfUsePeriodMixin, PowerEntry):
 
         battery_settings = BatterySettings.from_register_map()
 
-        if charging and not (0 <= values[0] <= battery_settings.max_charge_power):
-            raise ValueError(f"Time of Use charge power must be between 0 and {battery_settings.max_charge_power}.")
+        if charging and not (0 <= value <= battery_settings.max_charge_power):
+            raise ValueError(f"Period {self.period} charging Power must be between 0 and {battery_settings.max_charge_power} watts.")
 
-        if selling and not 0 <= values[0] <= battery_settings.max_sell_power:
-            raise ValueError(f"Time of Use charge power must be between 0 and {battery_settings.max_sell_power}.")
+        if selling and not 0 <= value <= battery_settings.max_sell_power:
+            raise ValueError(f"Period {self.period} selling Power must be between 0 and {battery_settings.max_sell_power} watts.")
+
+        return [value]
 
 
 # ----------------------------
@@ -577,7 +575,7 @@ class TimeOfUse_VoltageEntry(TimeOfUsePeriodMixin, BatteryVoltageEntry):
     _entry_key_suffix = "voltage"
     _entry_name_suffix = "Voltage"
 
-    def encode_sensor_value_to_register_values(self, value: float) -> list[int]:
+    def encode_and_validate_sensor_value_to_register_values(self, value: float) -> list[int]:
         """Encode a sensor value as one or more Modbus register values."""
 
         if not math.isfinite(value):
@@ -586,9 +584,8 @@ class TimeOfUse_VoltageEntry(TimeOfUsePeriodMixin, BatteryVoltageEntry):
         if self.scale == 0:
             raise ValueError("Battery voltage scale cannot be zero.")
 
-        return [round(value / self.scale + self.offset)]
+        encoded_value = round(value / self.scale + self.offset)
 
-    def validate_encoded_values(self, values: list[int]) -> None:
         """Validate encoded register values before writing."""
 
         battery_settings = BatterySettings.from_register_map()
@@ -596,11 +593,13 @@ class TimeOfUse_VoltageEntry(TimeOfUsePeriodMixin, BatteryVoltageEntry):
         min_value: float = max(battery_settings.battery_low_voltage, battery_settings.min_operating_voltage)
         max_value: float = battery_settings.max_operating_voltage
 
-        if values[0] < min_value:
-            raise ValueError(f"Time of Use battery voltage too low. Must be at least {min_value} Volts.")
+        if value < min_value:
+            raise ValueError(f"Period {self.period} Voltage too low. Must be at least {min_value} volts.")
 
-        if values[0] > max_value:
-            raise ValueError(f"Time of Use battery voltage too high. Must be no greater than {max_value} Volts.")
+        if value > max_value:
+            raise ValueError(f"Period {self.period} Voltage too high. Must be no greater than {max_value} volts.")
+
+        return [encoded_value]
 
 
 # ----------------------------
@@ -612,11 +611,9 @@ class TimeOfUse_SOC(TimeOfUsePeriodMixin, SOCEntry):
     _entry_key_suffix = "soc"
     _entry_name_suffix = "SOC"
 
-    def encode_sensor_value_to_register_values(self, value: int) -> list[int]:
+    def encode_and_validate_sensor_value_to_register_values(self, value: int) -> list[int]:
         """Encode a sensor value as one or more Modbus register values."""
-        return [value]
 
-    def validate_encoded_values(self, values: list[int]) -> None:
         """Validate encoded register values before writing."""
 
         battery_settings = BatterySettings.from_register_map()
@@ -625,11 +622,13 @@ class TimeOfUse_SOC(TimeOfUsePeriodMixin, SOCEntry):
         min_value: int = battery_settings.battery_low_soc
         max_value: int = 100
 
-        if values[0] < min_value:
-            raise ValueError(f"Time of Use battery soc too low. Must be at least {min_value}%.")
+        if value < min_value:
+            raise ValueError(f"Period {self.period} SOC too low. Must be at least {min_value}%.")
 
-        if values[0] > max_value:
-            raise ValueError(f"Time of Use battery soc too high. Must be no greater than {max_value}%.")
+        if value > max_value:
+            raise ValueError(f"Period {self.period} SOC too high. Must be no greater than {max_value}%.")
+
+        return [value]
 
 
 # ----------------------------
@@ -659,17 +658,16 @@ class TimeOfUse_ChargeSellEntry(TimeOfUsePeriodMixin, RegisterBitFieldEntry):
         bit1 = self.get_bit(1)
         return None if bit0 is None or bit1 is None else int(bit0) | (int(bit1) << 1)
 
-    def encode_sensor_value_to_register_values(self, value: int) -> list[int]:
+    def encode_and_validate_sensor_value_to_register_values(self, value: int) -> list[int]:
         """Encode a sensor value as one or more Modbus register values."""
         current_value = self.require_sensor_value()
 
         register_mask = (1 << self.bit_width) - 1
 
-        return [(current_value & register_mask & ~0x03) | value]
+        encoded_value = (current_value & register_mask & ~0x03) | value
 
-    def validate_encoded_values(self, values: list[int]) -> None:
         """Validate the encoded Time of Use charge/sell register value."""
-        field_value = values[0] & 0x03
+        field_value = value & 0x03
 
         if field_value == 3:
             raise ValueError(
@@ -678,4 +676,7 @@ class TimeOfUse_ChargeSellEntry(TimeOfUsePeriodMixin, RegisterBitFieldEntry):
             )
 
         if not 0 <= field_value <= 2:
-            raise ValueError("Time of Use charge/sell value must be between 0 and 2.")
+            # TODO - Better error message
+            raise ValueError("Period {self.period} Charge/Sell value must be Charge, Sell, or None.")
+
+        return [encoded_value]

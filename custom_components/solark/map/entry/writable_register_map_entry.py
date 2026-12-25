@@ -62,10 +62,9 @@ class RegisterMapEntryWriter[TSensorValue: SensorValueType]:
         """Validate and encode a new sensor value for register writing."""
         self._validate_new_value_same_as_sensor_type(new_value)
 
-        encoded_values = self.entry.encode_sensor_value_to_register_values(new_value)
+        encoded_values = self.entry.encode_and_validate_sensor_value_to_register_values(new_value)
 
         self._validate_encoded_values_length(encoded_values)
-        self.entry.validate_encoded_values(encoded_values)
 
         return RegisterValues(
             entry=self.entry,
