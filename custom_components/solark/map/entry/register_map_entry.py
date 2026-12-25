@@ -33,6 +33,7 @@ class RegisterMapEntry[TSensorValue: SensorValueType](
         super().__init__(key, name, **kwargs)
 
         self.address = address
+        self.writable = self.opts.get("writable", False)
 
         if self.writable:
             self.writer = RegisterMapEntryWriter(self)

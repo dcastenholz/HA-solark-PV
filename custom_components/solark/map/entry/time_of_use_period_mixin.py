@@ -11,6 +11,10 @@ class TimeOfUsePeriodMixin:
     _entry_key_suffix: ClassVar[str]
     _entry_name_suffix: ClassVar[str]
 
+    DEFAULTS = {
+        "writable": True,
+    }
+
     def __init__(
         self,
         *,

@@ -521,7 +521,6 @@ class TimeOfUse_TimeEntry(TimeOfUsePeriodMixin, RegisterIntEntry):
     DEFAULTS = {
         "icon": "mdi:clock-outline",
         "sensor_class": SensorClass.TIME_OF_USE_TIME,
-        "writable": True,
     }
 
     def encode_sensor_value_to_register_values(self, value: int) -> list[int]:
@@ -533,6 +532,7 @@ class TimeOfUse_TimeEntry(TimeOfUsePeriodMixin, RegisterIntEntry):
         hours, minutes = divmod(values[0], 100)
 
         if not 0 <= hours <= 23 or not 0 <= minutes <= 59:
+            # TODO - Fix error message. Use 00:00 AM to 11:59 PM
             raise ValueError("Time must be between 0000 and 2359 in HHMM format.")
 
 
@@ -650,7 +650,6 @@ class TimeOfUse_ChargeSellEntry(TimeOfUsePeriodMixin, RegisterBitFieldEntry):
     DEFAULTS = {
         "state_class": None,
         "sensor_class": SensorClass.TIME_OF_USE_CHARGE_SELL,
-        "writable": True,
     }
 
     @property

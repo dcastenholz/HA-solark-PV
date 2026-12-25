@@ -167,7 +167,7 @@ class SolArkRegisterMap(RegisterMap):
     TIMEOFUSE_ENABLED_RAW = TimeOfUse_EnabledEntry(address=248, key="timeofuse_enabled_raw", name="Time of Use Enabled Raw Value")
 
     # The Time of Use period classes generate the key and name properties by way of the period property.
-    TIMEOFUSE_1_TIME = TimeOfUse_TimeEntry(address=250, period=1)
+    TIMEOFUSE_1_TIME = TimeOfUse_TimeEntry(address=250, period=1, writable=True)
     TIMEOFUSE_2_TIME = TimeOfUse_TimeEntry(address=251, period=2)
     TIMEOFUSE_3_TIME = TimeOfUse_TimeEntry(address=252, period=3)
     TIMEOFUSE_4_TIME = TimeOfUse_TimeEntry(address=253, period=4)
