@@ -88,7 +88,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the Sol-Ark integration frontend panel."""
 
-    _LOGGER.info("Sol-Ark async_setup called")
+    _LOGGER.debug("Sol-Ark async_setup called")
 
     register_options_commands(hass)
     register_entity_data_commands(hass)
@@ -100,11 +100,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     panel_version = javascript_file.stat().st_mtime_ns if javascript_file.is_file() else "not-built"
     panel_module_url = f"{static_url}/solark-panel.js?v={panel_version}"
 
-    _LOGGER.info("Frontend directory: %s", frontend_path)
-    _LOGGER.info("Frontend directory exists: %s", frontend_path.is_dir())
-    _LOGGER.info("Panel JavaScript exists: %s", javascript_file.is_file())
-    _LOGGER.info("Registering Sol-Ark frontend static directory: %s", frontend_path.resolve())
-    _LOGGER.info("Registering Sol-Ark panel JavaScript file: %s", javascript_file.resolve())
+    _LOGGER.debug("Frontend directory: %s", frontend_path)
+    _LOGGER.debug("Frontend directory exists: %s", frontend_path.is_dir())
+    _LOGGER.debug("Panel JavaScript exists: %s", javascript_file.is_file())
+    _LOGGER.debug("Registering Sol-Ark frontend static directory: %s", frontend_path.resolve())
+    _LOGGER.debug("Registering Sol-Ark panel JavaScript file: %s", javascript_file.resolve())
 
     await hass.http.async_register_static_paths(
         [
@@ -116,7 +116,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         ]
     )
 
-    _LOGGER.warning("Registered Sol-Ark static path: %s", static_url)
+    _LOGGER.debug("Registered Sol-Ark static path: %s", static_url)
 
     await panel_custom.async_register_panel(
         hass,

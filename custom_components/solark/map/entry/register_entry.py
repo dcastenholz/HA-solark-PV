@@ -10,10 +10,12 @@ from homeassistant.const import EntityCategory
 
 from ..._entity_description.sensor_entity_description import NativeUnit
 from ...ui_support.helpers.battery_settings import BatterySettings
+from ...ui_support.time_of_use.time_of_use_charge_sell import TimeOfUse_Charge_Sell
 from .map_entry import MapEntry_OptionalArgs
 from .map_entry_data_type import DataType, NumericRegisterValueType
 from .register_map_entry import RegisterMapEntry
 from .sensor_class import SensorClass
+from .time_of_use_period_mixin import TimeOfUsePeriodMixin
 
 if TYPE_CHECKING:
     from ...data import SolArkData
@@ -488,6 +490,7 @@ class TimeOfUse_EnabledEntry(RegisterBitFieldEntry):
         "icon": "mdi:code-braces",
         "entity_category": EntityCategory.DIAGNOSTIC,
         "name_prefix": "Raw Bitfield: ",
+        "writable": True,
     }
 
     def encode_sensor_value_to_register_values(self, value: int) -> list[int]:
@@ -509,8 +512,11 @@ class TimeOfUse_EnabledEntry(RegisterBitFieldEntry):
 # ----------------------------
 # Time of Use Time
 # ----------------------------
-class TimeOfUse_TimeEntry(RegisterIntEntry):
+class TimeOfUse_TimeEntry(TimeOfUsePeriodMixin, RegisterIntEntry):
     """Register entry for time-of-use time values."""
+
+    _entry_key_suffix = "time"
+    _entry_name_suffix = "Time"
 
     DEFAULTS = {
         "icon": "mdi:clock-outline",
@@ -533,10 +539,12 @@ class TimeOfUse_TimeEntry(RegisterIntEntry):
 # ----------------------------
 # Time of Use Power
 # ----------------------------
-class TimeOfUse_PowerEntry(PowerEntry):
+class TimeOfUse_PowerEntry(TimeOfUsePeriodMixin, PowerEntry):
     """Register entry for time-of-use power values."""
 
-    battery_settings: BatterySettings = BatterySettings.from_register_map()
+    _entry_key_suffix = "power"
+    _entry_name_suffix = "Power"
+
     charge_sell: int
 
     def encode_sensor_value_to_register_values(self, value: int) -> list[int]:
@@ -545,25 +553,29 @@ class TimeOfUse_PowerEntry(PowerEntry):
 
     def validate_encoded_values(self, values: list[int]) -> None:
         """Validate encoded register values before writing."""
+        from ...ui_support.time_of_use.time_of_use_period import _REGISTER_ENTRIES  # noqa: PLC0415
 
-        xxx   charging: bool = True
-        selling: bool = True
+        # TODO - Move these calls into the Time of Use classes.
+        charging: bool = _REGISTER_ENTRIES[self.period].charge_sell == TimeOfUse_Charge_Sell.CHARGE_SELL_CHARGE
+        selling: bool = _REGISTER_ENTRIES[self.period].charge_sell == TimeOfUse_Charge_Sell.CHARGE_SELL_SELL
 
-        if charging and not(0 <= values[0] <= self.battery_settings.max_charge_power):
-            raise ValueError(f"Time of Use charge power must be between 0 and {self.battery_settings.max_charge_power}.")
+        battery_settings = BatterySettings.from_register_map()
 
-        if selling and not 0 <= values[0] <= self.battery_settings.max_sell_power:
-            raise ValueError(f"Time of Use charge power must be between 0 and {self.battery_settings.max_sell_power}.")
+        if charging and not (0 <= values[0] <= battery_settings.max_charge_power):
+            raise ValueError(f"Time of Use charge power must be between 0 and {battery_settings.max_charge_power}.")
 
+        if selling and not 0 <= values[0] <= battery_settings.max_sell_power:
+            raise ValueError(f"Time of Use charge power must be between 0 and {battery_settings.max_sell_power}.")
 
 
 # ----------------------------
 # Time of Use Voltage
 # ----------------------------
-class TimeOfUse_VoltageEntry(BatteryVoltageEntry):
+class TimeOfUse_VoltageEntry(TimeOfUsePeriodMixin, BatteryVoltageEntry):
     """Register entry for time-of-use voltage values."""
 
-    battery_settings: BatterySettings = BatterySettings.from_register_map()
+    _entry_key_suffix = "voltage"
+    _entry_name_suffix = "Voltage"
 
     def encode_sensor_value_to_register_values(self, value: float) -> list[int]:
         """Encode a sensor value as one or more Modbus register values."""
@@ -579,23 +591,26 @@ class TimeOfUse_VoltageEntry(BatteryVoltageEntry):
     def validate_encoded_values(self, values: list[int]) -> None:
         """Validate encoded register values before writing."""
 
-        min_value: float = max(self.battery_settings.battery_low_voltage, self.battery_settings.min_operating_voltage)
-        max_value: float = self.battery_settings.max_operating_voltage
+        battery_settings = BatterySettings.from_register_map()
 
-        if values[0] < max_value:
+        min_value: float = max(battery_settings.battery_low_voltage, battery_settings.min_operating_voltage)
+        max_value: float = battery_settings.max_operating_voltage
+
+        if values[0] < min_value:
             raise ValueError(f"Time of Use battery voltage too low. Must be at least {min_value} Volts.")
 
-        if values[0] > min_value:
+        if values[0] > max_value:
             raise ValueError(f"Time of Use battery voltage too high. Must be no greater than {max_value} Volts.")
 
 
 # ----------------------------
 # Time of Use State-of-charge
 # ----------------------------
-class TimeOfUse_SOC(SOCEntry):
+class TimeOfUse_SOC(TimeOfUsePeriodMixin, SOCEntry):
     """Register entry for time-of-use voltage values."""
 
-    battery_settings: BatterySettings = BatterySettings.from_register_map()
+    _entry_key_suffix = "soc"
+    _entry_name_suffix = "SOC"
 
     def encode_sensor_value_to_register_values(self, value: int) -> list[int]:
         """Encode a sensor value as one or more Modbus register values."""
@@ -604,21 +619,27 @@ class TimeOfUse_SOC(SOCEntry):
     def validate_encoded_values(self, values: list[int]) -> None:
         """Validate encoded register values before writing."""
 
-        min_value: int = self.battery_settings.battery_low_soc
+        battery_settings = BatterySettings.from_register_map()
+
+        # TODO - If off grid or power out, the battery can go down to shutdown. Should we change this?
+        min_value: int = battery_settings.battery_low_soc
         max_value: int = 100
 
-        if values[0] < max_value:
+        if values[0] < min_value:
             raise ValueError(f"Time of Use battery soc too low. Must be at least {min_value}%.")
 
-        if values[0] > min_value:
+        if values[0] > max_value:
             raise ValueError(f"Time of Use battery soc too high. Must be no greater than {max_value}%.")
 
 
 # ----------------------------
 # Time Of Use Charge/Sell
 # ----------------------------
-class TimeOfUse_ChargeSellEntry(RegisterBitFieldEntry):
+class TimeOfUse_ChargeSellEntry(TimeOfUsePeriodMixin, RegisterBitFieldEntry):
     """Register entry for time of use charge/sell enabled."""
+
+    _entry_key_suffix = "charge_sell"
+    _entry_name_suffix = "Charge/Sell"
 
     DynamicIcon = {
         0: "mdi:electric-switch",
@@ -659,4 +680,3 @@ class TimeOfUse_ChargeSellEntry(RegisterBitFieldEntry):
 
         if not 0 <= field_value <= 2:
             raise ValueError("Time of Use charge/sell value must be between 0 and 2.")
-

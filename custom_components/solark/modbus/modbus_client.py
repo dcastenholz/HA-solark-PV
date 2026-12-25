@@ -151,7 +151,9 @@ class SolArkModbusClient:
                         _LOGGER.error("Failed to decode register %s with data type %s: value is None", entry.address, entry.data_type)
                         self._register_map.set_error()
                 else:
-                    raise RuntimeError("Unhandled entry type: %s (entry=%s)" % (type(entry).__name__, entry))
+                    _LOGGER.error("Unhandled register map entry type: %s (entry=%s)", type(entry).__name__, entry)
+                    self._register_map.set_error()
+                    return
 
                 next_address = entry.address + entry.register_length
         except Exception as exc:
@@ -218,6 +220,8 @@ class SolArkModbusClient:
         Catch and handle common exceptions by returning error.
         Should not return NONE, and bubbles up ONLY unexpected exceptions.
         """
+
+        self._enable_writing = False
 
         if not self._enable_writing:
             return ModbusResponseError(RuntimeError("Register writes are disabled in the Modbus client."))

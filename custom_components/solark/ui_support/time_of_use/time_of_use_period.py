@@ -4,9 +4,11 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Self
 
 from ...map.entry.register_map_entry import RegisterMapEntry
+from ...map.entry.register_values import RegisterValues
 from ...maps.solark_register_map import SolArkRegisterMap
 from ..helpers.battery_settings import BatterySettings
 from ..helpers.require import require_float, require_int
+from .time_of_use_charge_sell import TimeOfUse_Charge_Sell
 from .time_of_use_power import TimeOfUse_Power
 from .time_of_use_time import TimeOfUse_Time
 from .time_of_use_voltage import TimeOfUse_Voltage
@@ -15,53 +17,81 @@ if TYPE_CHECKING:
     from .time_of_use import TimeOfUse
 
 
-_REGISTER_ENTRIES: tuple[
-    tuple[RegisterMapEntry[Any], ...],
-    ...,
-] = (
-    (
-        SolArkRegisterMap.TIMEOFUSE_1_TIME,
-        SolArkRegisterMap.TIMEOFUSE_1_POWER,
-        SolArkRegisterMap.TIMEOFUSE_1_VOLTAGE,
-        SolArkRegisterMap.TIMEOFUSE_1_SOC,
-        SolArkRegisterMap.TIMEOFUSE_1_CHARGE_SELL,
-    ),
-    (
-        SolArkRegisterMap.TIMEOFUSE_2_TIME,
-        SolArkRegisterMap.TIMEOFUSE_2_POWER,
-        SolArkRegisterMap.TIMEOFUSE_2_VOLTAGE,
-        SolArkRegisterMap.TIMEOFUSE_2_SOC,
-        SolArkRegisterMap.TIMEOFUSE_2_CHARGE_SELL,
-    ),
-    (
-        SolArkRegisterMap.TIMEOFUSE_3_TIME,
-        SolArkRegisterMap.TIMEOFUSE_3_POWER,
-        SolArkRegisterMap.TIMEOFUSE_3_VOLTAGE,
-        SolArkRegisterMap.TIMEOFUSE_3_SOC,
-        SolArkRegisterMap.TIMEOFUSE_3_CHARGE_SELL,
-    ),
-    (
-        SolArkRegisterMap.TIMEOFUSE_4_TIME,
-        SolArkRegisterMap.TIMEOFUSE_4_POWER,
-        SolArkRegisterMap.TIMEOFUSE_4_VOLTAGE,
-        SolArkRegisterMap.TIMEOFUSE_4_SOC,
-        SolArkRegisterMap.TIMEOFUSE_4_CHARGE_SELL,
-    ),
-    (
-        SolArkRegisterMap.TIMEOFUSE_5_TIME,
-        SolArkRegisterMap.TIMEOFUSE_5_POWER,
-        SolArkRegisterMap.TIMEOFUSE_5_VOLTAGE,
-        SolArkRegisterMap.TIMEOFUSE_5_SOC,
-        SolArkRegisterMap.TIMEOFUSE_5_CHARGE_SELL,
-    ),
-    (
-        SolArkRegisterMap.TIMEOFUSE_6_TIME,
-        SolArkRegisterMap.TIMEOFUSE_6_POWER,
-        SolArkRegisterMap.TIMEOFUSE_6_VOLTAGE,
-        SolArkRegisterMap.TIMEOFUSE_6_SOC,
-        SolArkRegisterMap.TIMEOFUSE_6_CHARGE_SELL,
-    ),
-)
+@dataclass(frozen=True, slots=True)
+class TimeOfUse_PeriodRegisterEntries:
+    """Register entries for a single Time of Use period."""
+
+    time: RegisterMapEntry[Any]
+    power: RegisterMapEntry[Any]
+    voltage: RegisterMapEntry[Any]
+    soc: RegisterMapEntry[Any]
+    charge_sell: RegisterMapEntry[Any]
+
+
+class TimeOfUse_RegisterEntries:
+    """Register entries for all six Time of Use periods."""
+
+    __slots__ = ("_entries",)
+
+    def __init__(self) -> None:
+        """Initialize the register entries for all periods."""
+        self._entries: tuple[TimeOfUse_PeriodRegisterEntries, ...] = (
+            TimeOfUse_PeriodRegisterEntries(
+                SolArkRegisterMap.TIMEOFUSE_1_TIME,
+                SolArkRegisterMap.TIMEOFUSE_1_POWER,
+                SolArkRegisterMap.TIMEOFUSE_1_VOLTAGE,
+                SolArkRegisterMap.TIMEOFUSE_1_SOC,
+                SolArkRegisterMap.TIMEOFUSE_1_CHARGE_SELL,
+            ),
+            TimeOfUse_PeriodRegisterEntries(
+                SolArkRegisterMap.TIMEOFUSE_2_TIME,
+                SolArkRegisterMap.TIMEOFUSE_2_POWER,
+                SolArkRegisterMap.TIMEOFUSE_2_VOLTAGE,
+                SolArkRegisterMap.TIMEOFUSE_2_SOC,
+                SolArkRegisterMap.TIMEOFUSE_2_CHARGE_SELL,
+            ),
+            TimeOfUse_PeriodRegisterEntries(
+                SolArkRegisterMap.TIMEOFUSE_3_TIME,
+                SolArkRegisterMap.TIMEOFUSE_3_POWER,
+                SolArkRegisterMap.TIMEOFUSE_3_VOLTAGE,
+                SolArkRegisterMap.TIMEOFUSE_3_SOC,
+                SolArkRegisterMap.TIMEOFUSE_3_CHARGE_SELL,
+            ),
+            TimeOfUse_PeriodRegisterEntries(
+                SolArkRegisterMap.TIMEOFUSE_4_TIME,
+                SolArkRegisterMap.TIMEOFUSE_4_POWER,
+                SolArkRegisterMap.TIMEOFUSE_4_VOLTAGE,
+                SolArkRegisterMap.TIMEOFUSE_4_SOC,
+                SolArkRegisterMap.TIMEOFUSE_4_CHARGE_SELL,
+            ),
+            TimeOfUse_PeriodRegisterEntries(
+                SolArkRegisterMap.TIMEOFUSE_5_TIME,
+                SolArkRegisterMap.TIMEOFUSE_5_POWER,
+                SolArkRegisterMap.TIMEOFUSE_5_VOLTAGE,
+                SolArkRegisterMap.TIMEOFUSE_5_SOC,
+                SolArkRegisterMap.TIMEOFUSE_5_CHARGE_SELL,
+            ),
+            TimeOfUse_PeriodRegisterEntries(
+                SolArkRegisterMap.TIMEOFUSE_6_TIME,
+                SolArkRegisterMap.TIMEOFUSE_6_POWER,
+                SolArkRegisterMap.TIMEOFUSE_6_VOLTAGE,
+                SolArkRegisterMap.TIMEOFUSE_6_SOC,
+                SolArkRegisterMap.TIMEOFUSE_6_CHARGE_SELL,
+            ),
+        )
+
+    def __getitem__(self, period: int) -> TimeOfUse_PeriodRegisterEntries:
+        """Return register entries for a 1-based period index."""
+        if isinstance(period, bool) or not isinstance(period, int):
+            raise TypeError("Period index must be an integer.")
+
+        if not 1 <= period <= len(self._entries):
+            raise IndexError("Period index must be between 1 and 6.")
+
+        return self._entries[period - 1]
+
+
+_REGISTER_ENTRIES = TimeOfUse_RegisterEntries()
 
 
 @dataclass(slots=True)
@@ -72,7 +102,7 @@ class TimeOfUse_Period:
     time: TimeOfUse_Time
     power: TimeOfUse_Power
     voltage: TimeOfUse_Voltage
-    soc: int
+    soc: int  # TODO - Add TimeOfUse_ChargeSell class usage.
     charge_sell: int
 
     parent: TimeOfUse | None = field(
@@ -91,6 +121,8 @@ class TimeOfUse_Period:
 
     def __post_init__(self) -> None:
         """Validate period settings and establish parent references."""
+
+        # TODO - Move all validation to the Time of Use classes of use existing register amp entry class validation.
         if isinstance(self.period, bool) or not isinstance(self.period, int):
             raise TypeError("'period' must be an integer.")
 
@@ -115,8 +147,12 @@ class TimeOfUse_Period:
         if isinstance(self.charge_sell, bool) or not isinstance(self.charge_sell, int):
             raise TypeError("'charge_sell' must be an integer.")
 
-        # TODO: Handle validation for enabling charge and sell simultaneously, i.e. 3 should probably be an error per solark docs.
-        if self.charge_sell not in (0, 1, 2):
+        # TODO: Handle validation for enabling charge and sell simultaneously.
+        if self.charge_sell not in (
+            TimeOfUse_Charge_Sell.CHARGE_SELL_NONE,
+            TimeOfUse_Charge_Sell.CHARGE_SELL_CHARGE,
+            TimeOfUse_Charge_Sell.CHARGE_SELL_SELL,
+        ):
             raise ValueError("Invalid charge/sell setting.")
 
         if self.parent is not None:
@@ -184,35 +220,31 @@ class TimeOfUse_Period:
         period: int,
     ) -> Self:
         """Construct a period from its current register values."""
-        if isinstance(period, bool) or not isinstance(period, int):
-            raise TypeError("'period' must be an integer.")
-
-        if not 1 <= period <= 6:
-            raise ValueError("Period must be between 1 and 6.")
-
-        time_entry, power_entry, voltage_entry, soc_entry, charge_sell_entry = _REGISTER_ENTRIES[period - 1]
+        entries = _REGISTER_ENTRIES[period]
 
         return cls(
             period=period,
-            time=TimeOfUse_Time.deserialize(require_int(f"TIMEOFUSE_{period}_TIME", time_entry.sensor_value)),
-            power=TimeOfUse_Power.deserialize(require_int(f"TIMEOFUSE_{period}_POWER", power_entry.sensor_value)),
-            voltage=TimeOfUse_Voltage.deserialize(require_float(f"TIMEOFUSE_{period}_VOLTAGE", voltage_entry.sensor_value)),
-            soc=require_int(f"TIMEOFUSE_{period}_SOC", soc_entry.sensor_value),
+            time=TimeOfUse_Time.deserialize(require_int(f"TIMEOFUSE_{period}_TIME", entries.time.sensor_value)),
+            power=TimeOfUse_Power.deserialize(require_int(f"TIMEOFUSE_{period}_POWER", entries.power.sensor_value)),
+            voltage=TimeOfUse_Voltage.deserialize(require_float(f"TIMEOFUSE_{period}_VOLTAGE", entries.voltage.sensor_value)),
+            soc=require_int(
+                f"TIMEOFUSE_{period}_SOC",
+                entries.soc.sensor_value,
+            ),
             charge_sell=require_int(
                 f"TIMEOFUSE_{period}_CHARGE_SELL",
-                charge_sell_entry.sensor_value,
+                entries.charge_sell.sensor_value,
             ),
         )
 
-    def get_writable_register_values(
-        self,
-    ) -> list[tuple[RegisterMapEntry[Any], list[int]]]:
-        """Return register entries and their encoded values."""
+    def get_writable_register_values(self) -> list[RegisterValues[Any]]:
+        """Return encoded register values for all period entries."""
+        entries = _REGISTER_ENTRIES[self.period]
+
         return [
-            (entry, entry.get_register_value(value))
-            for entry, value in zip(
-                _REGISTER_ENTRIES[self.period - 1],
-                self._register_values(),
-                strict=True,
-            )
+            entries.time.get_register_values(self.time.serialize()),
+            entries.power.get_register_values(self.power.serialize()),
+            entries.voltage.get_register_values(self.voltage.serialize()),
+            entries.soc.get_register_values(self.soc),
+            entries.charge_sell.get_register_values(self.charge_sell),
         ]

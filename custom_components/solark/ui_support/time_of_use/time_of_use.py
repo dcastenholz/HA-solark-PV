@@ -4,7 +4,9 @@ from dataclasses import dataclass
 import logging
 from typing import Self, cast
 
-from ..._dev._dev_options import WRITING_TO_REGISTERS_ALLOWED
+from custom_components.solark.map.entry.register_values import RegisterValues
+
+from ..._dev._dev_options import DEV_WRITING_TO_REGISTERS_ALLOWED
 from ...coordinator.coordinator import SolArkCoordinator
 from ...maps.solark_register_map import SolArkRegisterMap
 from ..helpers.battery_settings import BatterySettings
@@ -134,7 +136,7 @@ class TimeOfUse:
         coordinator: SolArkCoordinator,
     ) -> bool:
         """Write and verify the Time of Use schedule."""
-        return await self.Writer(self, coordinator).write()
+        return await self.Writer(self, coordinator).write_time_of_use_registers()
 
     class Writer:
         """Write and verify a requested Time of Use schedule."""
@@ -181,58 +183,74 @@ class TimeOfUse:
                 )
             )
 
+        # TODO - Make this singular. Registers 297-310 are the only multi-register values that are read-write.
         async def _write_registers(
             self,
-            address: int,
-            current_values: list[int],
-            new_values: list[int],
+            current_values: list[RegisterValues],
+            new_values: list[RegisterValues],
         ) -> bool:
-            """Write registers, or log the proposed write when writing is disabled."""
-            if not WRITING_TO_REGISTERS_ALLOWED:
-                _LOGGER.warning(
-                    "Register writing is disabled. Suppressing write at address %s.",
-                    address,
+            """Write register entries, or log the proposed writes when disabled."""
+            if len(current_values) != len(new_values):
+                raise ValueError("Current and requested register layouts do not match.")
+
+            for current, new in zip(current_values, new_values, strict=True):
+                if current.entry.address != new.entry.address:
+                    raise ValueError("Current and requested register layouts do not match.")
+
+            if not DEV_WRITING_TO_REGISTERS_ALLOWED:
+                _LOGGER.info(
+                    "Register writing is disabled. Suppressing %s register writes.",
+                    len(new_values),
                 )
-                _LOGGER.debug(
-                    "Suppressed register write at address %s:\n  Current values: %s\n  Requested values: %s",
-                    address,
-                    current_values,
-                    new_values,
-                )
+
+                for current, new in zip(current_values, new_values, strict=True):
+                    _LOGGER.debug(
+                        "Suppressed register write at address %s:\n  Current values: %s\n  Requested values: %s",
+                        new.entry.address,
+                        current.values,
+                        new.values,
+                    )
+
                 return True
 
-            return await self.coordinator.async_write_registers(
-                address,
-                new_values,
-            )
+            if not await self.coordinator.async_write_registers(new_values):
+                return False
 
-        async def _write_enabled(self) -> bool:
+            return True
+
+        async def _write_enabled_register(self) -> bool:
             """Write the Time of Use enablement register."""
             entry = SolArkRegisterMap.TIMEOFUSE_ENABLED_RAW
 
-            current_value = entry.get_writable_value(self.current.enabled.register_value)
-            new_value = entry.get_writable_value(self.requested.enabled.register_value)
+            current_value = entry.get_register_values(self.current.enabled.register_value)
+            new_value = entry.get_register_values(self.requested.enabled.register_value)
 
-            return await self._write_registers(
-                entry.address,
-                [current_value],
-                [new_value],
-            )
+            return await self._write_registers([current_value], [new_value])
 
-        async def _write_periods(self) -> bool:
+        async def _write_period_registers(self) -> bool:
             """Write all six Time of Use periods."""
-            current_values = [value for period in self.current.periods for value in period.get_writable_values()]
-            new_values = [value for period in self.requested.periods for value in period.get_writable_values()]
-
-            entry = SolArkRegisterMap.TIMEOFUSE_1_TIME
-
-            return await self._write_registers(
-                entry.address,
-                current_values,
-                new_values,
+            current_registers = sorted(
+                (register for period in self.current.periods for register in period.get_writable_register_values()),
+                key=lambda register: register.entry.address,
             )
 
-        async def write(self) -> bool:
+            new_registers = sorted(
+                (register for period in self.requested.periods for register in period.get_writable_register_values()),
+                key=lambda register: register.entry.address,
+            )
+
+            current_addresses = [register.entry.address for register in current_registers]
+            new_addresses = [register.entry.address for register in new_registers]
+
+            if current_addresses != new_addresses:
+                raise ValueError("Current and requested register layouts do not match.")
+
+            if not new_registers:
+                raise ValueError("No Time of Use period registers are available to write.")
+
+            return await self._write_registers(current_registers, new_registers)
+
+        async def write_time_of_use_registers(self) -> bool:
             """Write changed settings and verify them against register readback."""
             enabled_changed = self.has_enabled_changes
             periods_changed = self.has_period_changes
@@ -240,10 +258,10 @@ class TimeOfUse:
             if not enabled_changed and not periods_changed:
                 return True
 
-            if enabled_changed and not await self._write_enabled():
+            if enabled_changed and not await self._write_enabled_register():
                 return False
 
-            if periods_changed and not await self._write_periods():
+            if periods_changed and not await self._write_period_registers():
                 return False
 
             # Refresh the coordinator to read the registers back.

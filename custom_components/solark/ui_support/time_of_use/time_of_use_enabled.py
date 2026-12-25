@@ -1,9 +1,7 @@
 """Time of Use schedule enablement data model."""
 
 from dataclasses import dataclass
-from typing import Any
 
-from ...map.entry.register_map_entry import RegisterMapEntry
 from ...maps.solark_register_map import SolArkRegisterMap
 from ...maps.solark_sensor_map import SolArkSensorMap
 from ..helpers.require import require_bool
@@ -13,6 +11,7 @@ from ..helpers.require import require_bool
 class TimeOfUse_Enabled:
     """Represent the master Time of Use setting and individual weekday settings."""
 
+    # TODO - Very un-DRY
     enabled: bool
 
     monday_enabled: bool
@@ -87,46 +86,13 @@ class TimeOfUse_Enabled:
             sunday_enabled=require_bool("sunday_enabled", SolArkSensorMap.TIMEOFUSE_ENABLED_SUNDAY.sensor_value),
         )
 
-    # TODO - Get rid of unused properties and methods
-    def get_register_changes(
-        self,
-        current: TimeOfUse_Enabled,
-    ) -> list[tuple[RegisterMapEntry[Any], int]]:
-        """Return the raw enablement register and requested value if settings changed."""
-        if self.serialize() == current.serialize():
-            return []
-
-        raw_entry = SolArkRegisterMap.TIMEOFUSE_ENABLED_RAW
-        current_raw = raw_entry.sensor_value
-
-        if not isinstance(current_raw, int):
-            raise RuntimeError("Current Time of Use enablement register value is unavailable.")
-
-        enabled_values = (
-            self.enabled,
-            self.monday_enabled,
-            self.tuesday_enabled,
-            self.wednesday_enabled,
-            self.thursday_enabled,
-            self.friday_enabled,
-            self.saturday_enabled,
-            self.sunday_enabled,
-        )
-
-        requested_raw = sum(int(enabled) << bit for bit, enabled in enumerate(enabled_values))
-
-        # Preserve register bits not used by the Time of Use settings.
-        requested_raw |= current_raw & ~0xFF
-
-        return [(raw_entry, requested_raw)]
-
     @property
     def register_value(self) -> int:
         """Return the combined enablement register value."""
         current_value = SolArkRegisterMap.TIMEOFUSE_ENABLED_RAW.sensor_value
 
         if not isinstance(current_value, int):
-            raise RuntimeError("Current Time of Use enablement register value is unavailable.")
+            raise ValueError("Current Time of Use enablement register value is unavailable.")  # noqa: TRY004
 
         enabled_values = (
             self.enabled,

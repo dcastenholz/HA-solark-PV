@@ -26,7 +26,10 @@ from ..map.entry.register_entry import (
     TemperatureEntry,
     TimeOfUse_ChargeSellEntry,
     TimeOfUse_EnabledEntry,
+    TimeOfUse_PowerEntry,
+    TimeOfUse_SOC,
     TimeOfUse_TimeEntry,
+    TimeOfUse_VoltageEntry,
 )
 from ..map.entry.register_map_entry import RegisterMapEntry
 from ..map.register_map import RegisterMap
@@ -138,7 +141,16 @@ class SolArkRegisterMap(RegisterMap):
     BATT_MAX_DISCHARGE_C = BatteryCurrentEntry(address=211, key="batt_max_discharge_c", name="Battery Max Discharge Current")
     BATT_MEASURE_MODE_RAW = RawValueEntry(address=213, key="batt_measure_mode_raw", name="Battery Measurement Mode Raw Value", data_type=DataType.UINT16)
 
-    # TODO - Add 214 to 224
+    # TODO - Add 214 to 216
+
+    BATT_SHUTDOWN_SOC = SOCEntry(address=217, key="battery_shutdown_soc", name="Battery Shutdown SOC")
+    BATT_RESTART_SOC = SOCEntry(address=218, key="battery_restart_soc", name="Battery Restart SOC")
+    BATT_LOW_SOC = SOCEntry(address=219, key="battery_low_soc", name="Battery Low SOC")
+    BATT_SHUTDOWN_V = BatteryVoltageEntry(address=220, key="battery_shutdown_v", name="Battery Shutdown Voltage")
+    BATT_RESTART_V = BatteryVoltageEntry(address=221, key="battery_restart_v", name="Battery Restart Voltage")
+    BATT_LOW_V = BatteryVoltageEntry(address=222, key="battery_low_v", name="Battery Low Voltage")
+
+    # TODO - Add 223 to 224
 
     BATT_GEN_CHARGE_START_V = BatteryVoltageEntry(address=225, key="battery_gen_charge_start_v", name="Generator Charge Start Voltage")
     BATT_GEN_CHARGE_START_SOC = SOCEntry(address=226, key="battery_gen_charge_start_soc", name="Generator Charge Start SOC")
@@ -154,40 +166,41 @@ class SolArkRegisterMap(RegisterMap):
     # ----------------------------
     TIMEOFUSE_ENABLED_RAW = TimeOfUse_EnabledEntry(address=248, key="timeofuse_enabled_raw", name="Time of Use Enabled Raw Value")
 
-    TIMEOFUSE_1_TIME = TimeOfUse_TimeEntry(address=250, key="timeofuse_1_time", name="Time of Use 1 Time")
-    TIMEOFUSE_2_TIME = TimeOfUse_TimeEntry(address=251, key="timeofuse_2_time", name="Time of Use 2 Time")
-    TIMEOFUSE_3_TIME = TimeOfUse_TimeEntry(address=252, key="timeofuse_3_time", name="Time of Use 3 Time")
-    TIMEOFUSE_4_TIME = TimeOfUse_TimeEntry(address=253, key="timeofuse_4_time", name="Time of Use 4 Time")
-    TIMEOFUSE_5_TIME = TimeOfUse_TimeEntry(address=254, key="timeofuse_5_time", name="Time of Use 5 Time")
-    TIMEOFUSE_6_TIME = TimeOfUse_TimeEntry(address=255, key="timeofuse_6_time", name="Time of Use 6 Time")
+    # The Time of Use period classes generate the key and name properties by way of the period property.
+    TIMEOFUSE_1_TIME = TimeOfUse_TimeEntry(address=250, period=1)
+    TIMEOFUSE_2_TIME = TimeOfUse_TimeEntry(address=251, period=2)
+    TIMEOFUSE_3_TIME = TimeOfUse_TimeEntry(address=252, period=3)
+    TIMEOFUSE_4_TIME = TimeOfUse_TimeEntry(address=253, period=4)
+    TIMEOFUSE_5_TIME = TimeOfUse_TimeEntry(address=254, period=5)
+    TIMEOFUSE_6_TIME = TimeOfUse_TimeEntry(address=255, period=6)
 
-    TIMEOFUSE_1_POWER = PowerEntry(address=256, key="timeofuse_1_power", name="Time of Use 1 Power", data_type=DataType.UINT16)
-    TIMEOFUSE_2_POWER = PowerEntry(address=257, key="timeofuse_2_power", name="Time of Use 2 Power", data_type=DataType.UINT16)
-    TIMEOFUSE_3_POWER = PowerEntry(address=258, key="timeofuse_3_power", name="Time of Use 3 Power", data_type=DataType.UINT16)
-    TIMEOFUSE_4_POWER = PowerEntry(address=259, key="timeofuse_4_power", name="Time of Use 4 Power", data_type=DataType.UINT16)
-    TIMEOFUSE_5_POWER = PowerEntry(address=260, key="timeofuse_5_power", name="Time of Use 5 Power", data_type=DataType.UINT16)
-    TIMEOFUSE_6_POWER = PowerEntry(address=261, key="timeofuse_6_power", name="Time of Use 6 Power", data_type=DataType.UINT16)
+    TIMEOFUSE_1_POWER = TimeOfUse_PowerEntry(address=256, data_type=DataType.UINT16, period=1)
+    TIMEOFUSE_2_POWER = TimeOfUse_PowerEntry(address=257, data_type=DataType.UINT16, period=2)
+    TIMEOFUSE_3_POWER = TimeOfUse_PowerEntry(address=258, data_type=DataType.UINT16, period=3)
+    TIMEOFUSE_4_POWER = TimeOfUse_PowerEntry(address=259, data_type=DataType.UINT16, period=4)
+    TIMEOFUSE_5_POWER = TimeOfUse_PowerEntry(address=260, data_type=DataType.UINT16, period=5)
+    TIMEOFUSE_6_POWER = TimeOfUse_PowerEntry(address=261, data_type=DataType.UINT16, period=6)
 
-    TIMEOFUSE_1_VOLTAGE = BatteryVoltageEntry(address=262, key="timeofuse_1_voltage", name="Time of Use 1 Voltage")
-    TIMEOFUSE_2_VOLTAGE = BatteryVoltageEntry(address=263, key="timeofuse_2_voltage", name="Time of Use 2 Voltage")
-    TIMEOFUSE_3_VOLTAGE = BatteryVoltageEntry(address=264, key="timeofuse_3_voltage", name="Time of Use 3 Voltage")
-    TIMEOFUSE_4_VOLTAGE = BatteryVoltageEntry(address=265, key="timeofuse_4_voltage", name="Time of Use 4 Voltage")
-    TIMEOFUSE_5_VOLTAGE = BatteryVoltageEntry(address=266, key="timeofuse_5_voltage", name="Time of Use 5 Voltage")
-    TIMEOFUSE_6_VOLTAGE = BatteryVoltageEntry(address=267, key="timeofuse_6_voltage", name="Time of Use 6 Voltage")
+    TIMEOFUSE_1_VOLTAGE = TimeOfUse_VoltageEntry(address=262, period=1)
+    TIMEOFUSE_2_VOLTAGE = TimeOfUse_VoltageEntry(address=263, period=2)
+    TIMEOFUSE_3_VOLTAGE = TimeOfUse_VoltageEntry(address=264, period=3)
+    TIMEOFUSE_4_VOLTAGE = TimeOfUse_VoltageEntry(address=265, period=4)
+    TIMEOFUSE_5_VOLTAGE = TimeOfUse_VoltageEntry(address=266, period=5)
+    TIMEOFUSE_6_VOLTAGE = TimeOfUse_VoltageEntry(address=267, period=6)
 
-    TIMEOFUSE_1_SOC = SOCEntry(address=268, key="timeofuse_1_soc", name="Time of Use 1 SOC")
-    TIMEOFUSE_2_SOC = SOCEntry(address=269, key="timeofuse_2_soc", name="Time of Use 2 SOC")
-    TIMEOFUSE_3_SOC = SOCEntry(address=270, key="timeofuse_3_soc", name="Time of Use 3 SOC")
-    TIMEOFUSE_4_SOC = SOCEntry(address=271, key="timeofuse_4_soc", name="Time of Use 4 SOC")
-    TIMEOFUSE_5_SOC = SOCEntry(address=272, key="timeofuse_5_soc", name="Time of Use 5 SOC")
-    TIMEOFUSE_6_SOC = SOCEntry(address=273, key="timeofuse_6_soc", name="Time of Use 6 SOC")
+    TIMEOFUSE_1_SOC = TimeOfUse_SOC(address=268, period=1)
+    TIMEOFUSE_2_SOC = TimeOfUse_SOC(address=269, period=2)
+    TIMEOFUSE_3_SOC = TimeOfUse_SOC(address=270, period=3)
+    TIMEOFUSE_4_SOC = TimeOfUse_SOC(address=271, period=4)
+    TIMEOFUSE_5_SOC = TimeOfUse_SOC(address=272, period=5)
+    TIMEOFUSE_6_SOC = TimeOfUse_SOC(address=273, period=6)
 
-    TIMEOFUSE_1_CHARGE_SELL = TimeOfUse_ChargeSellEntry(address=274, key="timeofuse_1_charge_sell", name="Time of Use 1 Charge/Sell")
-    TIMEOFUSE_2_CHARGE_SELL = TimeOfUse_ChargeSellEntry(address=275, key="timeofuse_2_charge_sell", name="Time of Use 2 Charge/Sell")
-    TIMEOFUSE_3_CHARGE_SELL = TimeOfUse_ChargeSellEntry(address=276, key="timeofuse_3_charge_sell", name="Time of Use 3 Charge/Sell")
-    TIMEOFUSE_4_CHARGE_SELL = TimeOfUse_ChargeSellEntry(address=277, key="timeofuse_4_charge_sell", name="Time of Use 4 Charge/Sell")
-    TIMEOFUSE_5_CHARGE_SELL = TimeOfUse_ChargeSellEntry(address=278, key="timeofuse_5_charge_sell", name="Time of Use 5 Charge/Sell")
-    TIMEOFUSE_6_CHARGE_SELL = TimeOfUse_ChargeSellEntry(address=279, key="timeofuse_6_charge_sell", name="Time of Use 6 Charge/Sell")
+    TIMEOFUSE_1_CHARGE_SELL = TimeOfUse_ChargeSellEntry(address=274, period=1)
+    TIMEOFUSE_2_CHARGE_SELL = TimeOfUse_ChargeSellEntry(address=275, period=2)
+    TIMEOFUSE_3_CHARGE_SELL = TimeOfUse_ChargeSellEntry(address=276, period=3)
+    TIMEOFUSE_4_CHARGE_SELL = TimeOfUse_ChargeSellEntry(address=277, period=4)
+    TIMEOFUSE_5_CHARGE_SELL = TimeOfUse_ChargeSellEntry(address=278, period=5)
+    TIMEOFUSE_6_CHARGE_SELL = TimeOfUse_ChargeSellEntry(address=279, period=6)
 
     # ----------------------------
     # BMS

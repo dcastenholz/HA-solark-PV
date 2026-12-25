@@ -5,15 +5,22 @@ from abc import ABC, abstractmethod
 from ..._entity_description.sensor_entity_description import SolArkSensorEntityDescription
 from .map_entry import MapEntry
 from .map_entry_data_type import SensorValueType
+from .register_values import RegisterValues
+from .writable_register_map_entry import RegisterMapEntryWriter
 
 
-class RegisterMapEntry[TSensorValue: SensorValueType](MapEntry[SolArkSensorEntityDescription, TSensorValue], ABC):
-    """Base register-based entry class."""
+class RegisterMapEntry[TSensorValue: SensorValueType](
+    MapEntry[SolArkSensorEntityDescription, TSensorValue],
+    ABC,
+):
+    """Base class for all register read map entries."""
 
     ENTITY_DESCRIPTION_CLS = SolArkSensorEntityDescription
 
     address: int
     enabled: bool = False
+    writable: bool = False
+    writer: RegisterMapEntryWriter[TSensorValue] | None = None
 
     def __init__(
         self,
@@ -27,6 +34,9 @@ class RegisterMapEntry[TSensorValue: SensorValueType](MapEntry[SolArkSensorEntit
 
         self.address = address
 
+        if self.writable:
+            self.writer = RegisterMapEntryWriter(self)
+
     def unique_id(self, config_name: str) -> str:
         """Return a unique ID for this entry."""
         return f"{config_name}_{self.key}"
@@ -36,43 +46,57 @@ class RegisterMapEntry[TSensorValue: SensorValueType](MapEntry[SolArkSensorEntit
     def register_length(self) -> int:
         """Return the number of Modbus registers to read."""
 
-    def _validate(self) -> None:
-        # RegisterEntry must have non-negative address
-        if self.address < 0:
-            raise ValueError(f"RegisterEntry {self._entity_description.key}: address must be >= 0")
-
-    def get_writable_value(self, new_value: TSensorValue) -> int:
-        """Encode a sensor value as an integer for writing to a register."""
-        raise NotImplementedError(f"Register entry '{self.key}' does not support writing.")
-
     def require_sensor_value(self) -> TSensorValue:
         """Return the current sensor value or raise if it is unavailable."""
         value = self.sensor_value
 
         if value is None:
-            raise ValueError(f"Register map entry '{self._entity_description.key}' at address {self.address} has no current sensor value.")
+            raise ValueError(f"Register map entry '{self.key}' at address {self.address} has no current sensor value.")
 
         return value
 
-    def validate_new_value_type(self, new_value: TSensorValue) -> TSensorValue:
-        """Validate the type of a new register value."""
-        current_value = self.require_sensor_value()
+    # def get_register_value(self, new_value: TSensorValue) -> RegisterValues:
+    #     """Return a single encoded register address/value pair."""
+    #     register_values = self.get_register_values(new_value)
 
-        if isinstance(current_value, bool):
-            valid = isinstance(new_value, bool)
-        elif isinstance(current_value, int):
-            valid = isinstance(new_value, int) and not isinstance(new_value, bool)
-        elif isinstance(current_value, float):
-            valid = isinstance(new_value, (int, float)) and not isinstance(new_value, bool)
-        else:
-            valid = isinstance(new_value, type(current_value))
+    #     if len(register_values.values) != 1:
+    #         raise ValueError(
+    #             f"Register map entry '{self.key}' at address "
+    #             f"{self.address} contains {len(register_values.values)} registers. "
+    #             f"Use {type(self).__name__}."
+    #             f"{self.get_register_values.__name__}() instead."
+    #         )
 
-        if not valid:
-            raise TypeError(
-                f"Register map entry '{self._entity_description.key}' "
-                f"at address {self.address} requires a 'new_value' of type "
-                f"{type(current_value).__name__}, "
-                f"not {type(new_value).__name__}."
+    #     return register_values[0]
+
+    def get_register_values(self, new_value: TSensorValue) -> RegisterValues:
+        """Return encoded register address/value pairs."""
+        if self.writer is None:
+            raise ValueError(
+                f"Cannot encode a value for register map entry "
+                f"'{self.key}' ({type(self).__name__}) at address "
+                f"{self.address}: the entry is not writable."
             )
 
-        return new_value
+        return self.writer.get_register_values(new_value)
+
+    # ----------------------------
+    # Implement for all writable register map entries.
+    # ----------------------------
+    def encode_sensor_value_to_register_values(self, value: TSensorValue) -> list[int]:
+        """Encode a sensor value as one or more Modbus register values."""
+        raise NotImplementedError(
+            f"{type(self).__name__}."
+            f"{self.encode_sensor_value_to_register_values.__name__}() "
+            f"must be implemented for register map entry '{self.key}' "
+            f"at address {self.address}."
+        )
+
+    def validate_encoded_values(self, values: list[int]) -> None:
+        """Validate encoded register values before writing."""
+        raise NotImplementedError(
+            f"{type(self).__name__}."
+            f"{self.validate_encoded_values.__name__}() "
+            f"must be implemented for register map entry '{self.key}' "
+            f"at address {self.address}."
+        )

@@ -20,8 +20,8 @@ class TimeOfUse_Voltage:
         if not isfinite(self.value):
             raise ValueError("Voltage must be finite.")
 
-        if not 0 <= self.value <= 63:
-            raise ValueError("Voltage must be between 0 and 63.00 volts.")
+        # if not 0 <= self.value <= 63:
+        #     raise ValueError("Voltage must be between 0 and 63.00 volts.")
 
         try:
             scaled_value = Decimal(str(self.value)) * 100

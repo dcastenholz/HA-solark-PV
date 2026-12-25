@@ -11,6 +11,7 @@ from ..config.config_schema import CONF_OPTION_ENABLE_REGISTER_WRITES, CONF_OPTI
 from ..data import SolArkData
 from ..helpers.entity_registry_helper import EntityRegistryHelper
 from ..map.entry.map_entry_data_type import SensorValue
+from ..map.entry.register_values import RegisterValues
 from ..maps.map_entry_groups import MapEntryGroups
 from ..modbus.modbus_client import SolArkModbusClient
 from .coordinator_data import CoordinatorData
@@ -18,6 +19,25 @@ from .coordinator_map_processor import CoordinatorMapProcessor
 from .coordinator_metrics import CoordinatorMetrics
 
 _LOGGER = logging.getLogger(__name__)
+
+
+class RegisterWriteError(Exception):
+    """Exception raised when a register write cannot be performed."""
+
+    def __init__(self, address: int, reason: str) -> None:
+        """Initialize the register write exception.
+
+        Args:
+            address: Starting register address associated with the failure.
+            reason: Explanation of why the register write was rejected.
+        """
+        self.address = address
+        self.reason = reason
+        super().__init__(str(self))
+
+    def __str__(self) -> str:
+        """Message for the register write failure."""
+        return f"Register write rejected at address {self.address}: {self.reason}"
 
 
 class SolArkCoordinator(DataUpdateCoordinator[dict]):
@@ -83,9 +103,9 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
         if pipeline_ok:
             try:
                 pipeline_ok = await self.hass.async_add_executor_job(map_processor.post_process)
-            except Exception as exc:
+            except Exception:
                 pipeline_ok = False
-                _LOGGER.exception("Unexpected error post-processing register data: %s", exc)
+                _LOGGER.exception("Unexpected error post-processing register data.")
 
         self.coordinator_metrics.on_data_update_result(pipeline_ok)
 
@@ -103,8 +123,8 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
         # Set the sensor_values for all the metrics sensors
         try:
             await self.hass.async_add_executor_job(map_processor.post_process_metrics_maps)
-        except Exception as exc:
-            _LOGGER.exception("Unexpected error post-processing metrics data: %s", exc)
+        except Exception:
+            _LOGGER.exception("Unexpected error post-processing metrics data.")
 
         # Return a dictionary including the inverter data and the metrics data
         return return_data | self._runtime_data.metrics_map.data
@@ -140,9 +160,9 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
                 if pipeline_ok:
                     self.has_inverter_data = True
 
-            except Exception as e:
+            except Exception:
                 pipeline_ok = False
-                _LOGGER.exception("Unexpected error reading inverter data: %s", e)
+                _LOGGER.exception("Unexpected error reading inverter data.")
 
         if pipeline_ok:
             try:
@@ -151,9 +171,9 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
                     modbus_client.read_register_collection, MapEntryGroups.READ_REALTIME_REGISTER_COLLECTION, enabled_entries
                 )
 
-            except Exception as e:
+            except Exception:
                 pipeline_ok = False
-                _LOGGER.exception("Unexpected error reading realtime data: %s", e)
+                _LOGGER.exception("Unexpected error reading realtime data.")
 
         if pipeline_ok:
             try:
@@ -167,9 +187,9 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
                 else:
                     pipeline_ok = True
 
-            except Exception as e:
+            except Exception:
                 pipeline_ok = False
-                _LOGGER.exception("Unexpected error reading realtime data: %s", e)
+                _LOGGER.exception("Unexpected error reading realtime data.")
 
         self.coordinator_metrics.on_data_read_result(pipeline_ok)
         # ----------------------------------
@@ -177,41 +197,85 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
         # ----------------------------------
         return pipeline_ok
 
-    async def async_write_registers(self, address: int, values: list[int]) -> bool:
-        """Write consecutive registers on the inverter."""
+    async def async_write_registers(self, register_values: list[RegisterValues]) -> bool:
+        """Write register values to the inverter using contiguous register ranges."""
 
-        if not self.register_writes_enabled:
-            _LOGGER.warning("Register write rejected because register writes are disabled in integration options.")
-            return False
+        if not self.register_writes_option_enabled:
+            raise RuntimeError("Register write rejected because register writes are disabled in integration options.")
+
+        if not register_values:
+            raise ValueError("No register values were provided for writing.")
+
+        # Flatten the register values into individual address/value pairs.
+        values_by_address: dict[int, int] = {}
+
+        for register_value in register_values:
+            if not register_value.values:
+                raise ValueError(f"No values provided for register entry at address {register_value.entry.address}.")
+
+            for offset, value in enumerate(register_value.values):
+                address = register_value.entry.address + offset
+
+                if address in values_by_address:
+                    raise ValueError(f"Register address {address} was provided more than once.")
+
+                values_by_address[address] = value
+
+        # Group the values into the minimum number of contiguous register ranges.
+        sorted_registers = sorted(values_by_address.items())
+
+        register_ranges: list[tuple[int, list[int]]] = []
+        range_address: int | None = None
+        range_values: list[int] = []
+        previous_address: int | None = None
+
+        for address, value in sorted_registers:
+            if previous_address is None or address != previous_address + 1:
+                if range_address is not None:
+                    register_ranges.append((range_address, range_values))
+
+                range_address = address
+                range_values = []
+
+            range_values.append(value)
+            previous_address = address
+
+        if range_address is not None:
+            register_ranges.append((range_address, range_values))
+
+        # Validate every contiguous range before writing anything.
+        for address, values in register_ranges:
+            self._ensure_register_write_allowed(address, values)
 
         modbus_client: SolArkModbusClient = self._runtime_data.modbus_client
 
-        raise NotImplementedError
-
-        _LOGGER.debug("Writing to registers starting at %d: %s", address, values)
         try:
             async with self._modbus_lock:
-                result = await self.hass.async_add_executor_job(
-                    modbus_client.write_registers,
-                    address,
-                    values,
-                )
-
-                if result.is_error:
-                    _LOGGER.error(
-                        "Failed to write registers starting at %d: %s",
+                for address, values in register_ranges:
+                    _LOGGER.debug(
+                        "Writing to registers starting at %d: %s",
                         address,
-                        result,
+                        values,
                     )
-                    return False
+
+                    result = await self.hass.async_add_executor_job(
+                        modbus_client.write_registers,
+                        address,
+                        values,
+                    )
+
+                    if result.is_error:
+                        _LOGGER.error(
+                            "Failed to write registers starting at %d: %s",
+                            address,
+                            result,
+                        )
+                        return False
 
                 # Read the data back from the inverter so the UI reflects fresh values.
                 pipeline_ok = await self._async_read_registers_unlocked()
                 if not pipeline_ok:
-                    _LOGGER.error(
-                        "Registers were written starting at %d, but fresh readback failed",
-                        address,
-                    )
+                    _LOGGER.error("Registers were written, but fresh readback failed")
                     return False
 
                 map_processor = CoordinatorMapProcessor(self._runtime_data)
@@ -231,10 +295,7 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
                 return True
 
         except Exception:
-            _LOGGER.exception(
-                "Unexpected error writing or reading back registers starting at %d",
-                address,
-            )
+            _LOGGER.exception("Unexpected error writing or reading back registers")
             return False
 
     def _publish_partial_update(self, updates: dict[str, SensorValue]) -> None:
@@ -299,8 +360,8 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
             async with self._modbus_lock:
                 await self.hass.async_add_executor_job(self._runtime_data.modbus_client.close)
         # TODO - log the full exception here to try to catch the reason for the spurious failures.
-        except Exception as exc:
-            _LOGGER.error("Error stopping coordinator: %s", exc, exc_info=True)
+        except Exception:
+            _LOGGER.exception("Error stopping coordinator.")
 
         self.coordinator_metrics.on_shutdown()
 
@@ -344,6 +405,64 @@ class SolArkCoordinator(DataUpdateCoordinator[dict]):
             return True
 
     @property
-    def register_writes_enabled(self) -> bool:
+    def register_writes_option_enabled(self) -> bool:
         """Return whether register writes are enabled in the integration options."""
         return self._runtime_data.config_entry.options.get(CONF_OPTION_ENABLE_REGISTER_WRITES, False)
+
+    def _ensure_register_write_allowed(self, address: int, values: list[int]) -> None:
+        """Ensure that all register entries covered by a write are writable.
+
+        Verify that the requested register range is completely covered by
+        contiguous register map entries and that every entry is writable.
+
+        Register entries may span multiple Modbus registers. Each entry must be
+        included in its entirety; writes cannot start or end partway through a
+        multi-register entry.
+
+        Raises:
+            ValueError: If the values list is empty, an entry has an invalid
+                length, or the requested range contains unmapped registers.
+            PermissionError: If any register entry is not writable.
+        """
+
+        # Reject writes that contain no register values.
+        if not values:
+            raise ValueError("Cannot write an empty register range.")
+
+        # Calculate the exclusive end address of the requested write.
+        end_address = address + len(values)
+
+        # Track the next address that must be covered by a register map entry.
+        next_address = address
+
+        # Retrieve entries completely contained within the requested address range.
+        for entry in self._runtime_data.register_map.entries_register_read_at_address_range(
+            address,
+            len(values),
+        ):
+            # Reject gaps, unmapped addresses, or writes that do not start at an entry boundary.
+            if entry.address != next_address:
+                raise RegisterWriteError(
+                    entry.address, f"Register write rejected. No complete register entry covers address {next_address}."
+                )
+
+            # Reject entries that are not explicitly marked as writable.
+            if not entry.writable:
+                raise RegisterWriteError(entry.address, f"Register write rejected. Register entry '{entry.key}' is not writable.")
+
+            # Reject entries that cannot represent a valid register range.
+            if entry.register_length <= 0:
+                raise RegisterWriteError(
+                    entry.address,
+                    f"Register write rejected. Register entry '{entry.key}' has invalid register length {entry.register_length}.",
+                )
+
+            # Advance by the full entry length to account for multi-register entries.
+            next_address += entry.register_length
+
+        # Reject incomplete coverage, including writes that end partway through
+        # a multi-register entry.
+        if next_address != end_address:
+            raise ValueError(
+                f"Register write rejected. Register entries do not completely cover address range {address}-{end_address - 1}."
+            )
