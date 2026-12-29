@@ -132,10 +132,10 @@ class TimeOfUse:
             battery_settings=BatterySettings.from_register_map(),
         )
 
-    async def write_registers(self, coordinator: SolArkCoordinator) -> bool:
+    async def write_to_registers(self, coordinator: SolArkCoordinator) -> bool:
         """Write and verify the Time of Use schedule."""
 
-        return await self.Writer(self, coordinator).write_time_of_use_registers()
+        return await self.Writer(self, coordinator).write_to_registers()
 
     class Writer:
         """Write and verify a requested Time of Use schedule."""
@@ -167,38 +167,21 @@ class TimeOfUse:
                 )
             )
 
-        # TODO - Make this singular. Registers 297-310 are the only multi-register values that are read-write.
-        async def _write_registers(
-            self,
-            current_values: list[RegisterValues],
-            new_values: list[RegisterValues],
-        ) -> bool:
-            """Write register entries, or log the proposed writes when disabled."""
-            if len(current_values) != len(new_values):
-                raise ValueError("Current and requested register layouts do not match.")
+        async def write_to_registers(self) -> bool:
+            """Write changed settings and verify them against register readback."""
+            enabled_changed = self.has_enabled_changes
+            periods_changed = self.has_period_changes
 
-            for current, new in zip(current_values, new_values, strict=True):
-                if current.entry.address != new.entry.address:
-                    raise ValueError("Current and requested register layouts do not match.")
-
-            if not DEV_WRITING_TO_REGISTERS_ALLOWED:
-                _LOGGER.info(
-                    "Register writing is disabled. Suppressing %s register writes.",
-                    len(new_values),
-                )
-
-                for current, new in zip(current_values, new_values, strict=True):
-                    _LOGGER.debug(
-                        "Suppressed register write at address %s:\n  Current values: %s\n  Requested values: %s",
-                        new.entry.address,
-                        current.values,
-                        new.values,
-                    )
-
+            if not enabled_changed and not periods_changed:
                 return True
 
-            if not await self.coordinator.async_write_registers(new_values):
+            if enabled_changed and not await self._write_enabled_register():
                 return False
+
+            if periods_changed and not await self._write_period_registers():
+                return False
+
+            await self._read_back_and_verify_registers()
 
             return True
 
@@ -234,53 +217,76 @@ class TimeOfUse:
 
             return await self._write_registers(current_registers, new_registers)
 
-        async def write_time_of_use_registers(self) -> bool:
-            """Write changed settings and verify them against register readback."""
-            enabled_changed = self.has_enabled_changes
-            periods_changed = self.has_period_changes
+        async def _write_registers(
+            self,
+            current_values: list[RegisterValues],
+            new_values: list[RegisterValues],
+        ) -> bool:
+            """Write register entries, or log the proposed writes when disabled."""
+            if len(current_values) != len(new_values):
+                raise ValueError("Current and requested register layouts do not match.")
 
-            if not enabled_changed and not periods_changed:
+            for current, new in zip(current_values, new_values, strict=True):
+                if current.entry.address != new.entry.address:
+                    raise ValueError("Current and requested register layouts do not match.")
+
+            if not DEV_WRITING_TO_REGISTERS_ALLOWED:
+                _LOGGER.info(
+                    "Register writing is disabled. Suppressing %s register writes.",
+                    len(new_values),
+                )
+
+                for current, new in zip(current_values, new_values, strict=True):
+                    _LOGGER.debug(
+                        "Suppressed register write at address %s:\n  Current values: %s\n  Requested values: %s",
+                        new.entry.address,
+                        current.values,
+                        new.values,
+                    )
+
                 return True
 
-            if enabled_changed and not await self._write_enabled_register():
+            if not await self.coordinator.async_write_registers(new_values):
                 return False
 
-            if periods_changed and not await self._write_period_registers():
-                return False
+            return True
+
+        async def _read_back_and_verify_registers(self) -> None:
+            """Verify readback values against the requested settings."""
+            discrepancies: list[str] = []
 
             # Refresh the coordinator to read the registers back.
             await self.coordinator.async_refresh_time_of_use_registers()
 
             self.current = TimeOfUse.from_register_map()
 
-            self._verify()
+            requested_enabled = self.requested.enabled.serialize()
+            current_enabled = self.current.enabled.serialize()
 
-            return True
+            for property_name, requested_value in requested_enabled.items():
+                current_value = current_enabled[property_name]
 
-        def _verify(self) -> None:
-            """Verify readback values against the requested settings."""
-            discrepancies: list[str] = []
-
-            if self.has_enabled_changes:
-                discrepancies.append(
-                    "Time of Use enablement mismatch:\n"
-                    f"  Requested: {self.requested.enabled.serialize()}\n"
-                    f"  Read back: {self.current.enabled.serialize()}"
-                )
+                if requested_value != current_value:
+                    discrepancies.append(f"  {property_name}: requested={requested_value!r}, read back={current_value!r}")
 
             for requested, current in zip(
                 self.requested.periods,
                 self.current.periods,
                 strict=True,
             ):
-                if requested.serialize() != current.serialize():
-                    discrepancies.append(
-                        f"Time of Use period {requested.period} mismatch:\n"
-                        f"  Requested: {requested.serialize()}\n"
-                        f"  Read back: {current.serialize()}"
-                    )
+                requested_values = requested.serialize()
+                current_values = current.serialize()
+
+                period_discrepancies = [
+                    f"  {property_name}: requested={requested_value!r}, read back={current_values[property_name]!r}"
+                    for property_name, requested_value in requested_values.items()
+                    if requested_value != current_values[property_name]
+                ]
+
+                if period_discrepancies:
+                    discrepancies.append(f"Period {requested.period}:\n" + "\n".join(period_discrepancies))
 
             if discrepancies:
-                message = "Time of Use register verification failed:\n" + "\n".join(discrepancies)
+                message = "Time of Use register read verification failed:\n" + "\n".join(discrepancies)
                 _LOGGER.error(message)
                 raise RuntimeError(message)

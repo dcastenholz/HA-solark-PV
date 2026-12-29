@@ -1,29 +1,24 @@
-import { LitElement, html, css } from "lit";
-import { property } from "lit/decorators.js";
+import { LitElement, html, css } from 'lit';
+import { property } from 'lit/decorators.js';
 
-import { solarkStyles } from "../styles/solark.styles.js";
+import { solarkStyles } from '../styles/solark.styles.js';
 
-import type {
-  SolArkLocalize,
-  SolArkTranslationCategory,
-} from "../translation.js";
+import type { SolArkLocalize, SolArkTranslationCategory } from '../translation.js';
 
-import { solArkTranslate } from "../translation.js";
+import { solArkTranslate } from '../translation.js';
 
-import type { TimeOfUsePeriod } from "../types/time_of_use.js";
+import type { TimeOfUsePeriod } from '../types/time_of_use.js';
 
-import { formatTime, parseTime } from "../utils/time.js";
+import { formatTime, parseTime } from '../utils/time.js';
 
-type TimeOfUseTranslations = Partial<
-  Record<SolArkTranslationCategory, SolArkLocalize>
->;
+type TimeOfUseTranslations = Partial<Record<SolArkTranslationCategory, SolArkLocalize>>;
 
-type TimeOfUsePeriodField = keyof Omit<TimeOfUsePeriod, "period">;
+type TimeOfUsePeriodField = keyof Omit<TimeOfUsePeriod, 'period'>;
 
 export interface TimeOfUsePeriodChange {
-  period: number;
-  field: TimeOfUsePeriodField;
-  value: number;
+	period: number;
+	field: TimeOfUsePeriodField;
+	value: number;
 }
 
 // Only these values are available for editing.
@@ -31,244 +26,262 @@ export interface TimeOfUsePeriodChange {
 const CHARGE_SELL_VALUES = [0, 1, 2] as const;
 
 export class SolArkTimeOfUsePeriod extends LitElement {
-  @property({ attribute: false })
-  public period!: TimeOfUsePeriod;
+	@property({ attribute: false })
+	public period!: TimeOfUsePeriod;
 
-  @property({ type: Number })
-  public measureMode = 0;
+	@property({ type: Number })
+	public measureMode = 0;
 
-  @property({ type: Boolean })
-  public disabled = false;
+	@property({ type: Boolean })
+	public disabled = false;
 
-  @property({ attribute: false })
-  public translations: TimeOfUseTranslations = {};
+	@property({ type: Boolean, attribute: 'read-only' })
+	public readOnly = false;
 
-  private _t(
-    category: SolArkTranslationCategory,
-    key: string,
-    fallback: string,
-    values?: Record<string, string | number>,
-  ): string {
-    return solArkTranslate(
-      this.translations[category],
-      category,
-      key,
-      fallback,
-      values,
-    );
-  }
+	@property({ attribute: false })
+	public translations: TimeOfUseTranslations = {};
 
-  private _emitChange(
-    field: TimeOfUsePeriodField,
-    value: number,
-  ): void {
-    const detail: TimeOfUsePeriodChange = {
-      period: this.period.period,
-      field,
-      value,
-    };
+	private _t(
+		category: SolArkTranslationCategory,
+		key: string,
+		fallback: string,
+		values?: Record<string, string | number>,
+	): string {
+		return solArkTranslate(this.translations[category], category, key, fallback, values);
+	}
 
-    this.dispatchEvent(
-      new CustomEvent<TimeOfUsePeriodChange>("period-changed", {
-        detail,
-        bubbles: true,
-        composed: true,
-      }),
-    );
-  }
+	private _emitChange(field: TimeOfUsePeriodField, value: number): void {
+		if (this.disabled || this.readOnly) return;
 
-  private _setNumber(
-    field: TimeOfUsePeriodField,
-    event: Event,
-  ): void {
-    const target = event.currentTarget as HTMLInputElement;
-    const value = Number(target.value);
+		const detail: TimeOfUsePeriodChange = {
+			period: this.period.period,
+			field,
+			value,
+		};
 
-    if (target.value !== "" && Number.isFinite(value)) {
-      this._emitChange(field, value);
-    }
-  }
+		this.dispatchEvent(
+			new CustomEvent<TimeOfUsePeriodChange>('period-changed', {
+				detail,
+				bubbles: true,
+				composed: true,
+			}),
+		);
+	}
 
-  private _setTime(event: Event): void {
-    const target = event.currentTarget as HTMLInputElement;
-    const value = parseTime(target.value);
+	private _setNumber(field: TimeOfUsePeriodField, event: Event): void {
+		const target = event.currentTarget as HTMLInputElement;
+		const value = Number(target.value);
 
-    if (value !== undefined) {
-      this._emitChange("time", value);
-    }
-  }
+		if (target.value !== '' && Number.isFinite(value)) {
+			this._emitChange(field, value);
+		}
+	}
 
-  protected render() {
-    if (!this.period) return html``;
+	private _setTime(event: Event): void {
+		const target = event.currentTarget as HTMLInputElement;
+		const value = parseTime(target.value);
 
-    const period = this.period;
+		if (value !== undefined) {
+			this._emitChange('time', value);
+		}
+	}
 
-    return html`
-            <section class="period">
-                <h3>
-                    ${this._t(
-      "ui_panel",
-      "solark_time_of_use.period",
-      "Period {period}",
-      { period: period.period },
-    )}
-                </h3>
+	private _formatDisplayTime(value: number): string {
+		const time = formatTime(value);
+		if (!time) return '';
 
-                <div class="fields">
-                    <label>
-                        ${this._t(
-      "ui_panel",
-      "solark_time_of_use.starting_time",
-      "Starting Time",
-    )}
-                        <input
-                            class="form-control"
-                            type="time"
-                            .value=${formatTime(period.time)}
-                            .disabled=${this.disabled}
-                            @change=${this._setTime}
-                        />
-                    </label>
+		const [hours, minutes] = time.split(':').map(Number);
+		const date = new Date(2000, 0, 1, hours, minutes);
 
-                    <label>
-                        ${this._t(
-      "ui_panel",
-      "solark_time_of_use.power",
-      "Power (W)",
-    )}
-                        <input
-                            class="form-control"
-                            type="number"
-                            min="0"
-                            max="65535"
-                            step="1"
-                            .value=${String(period.power)}
-                            .disabled=${this.disabled}
-                            @change=${(event: Event) =>
-        this._setNumber("power", event)}
-                        />
-                    </label>
+		return new Intl.DateTimeFormat(undefined, {
+			hour: 'numeric',
+			minute: '2-digit',
+		}).format(date);
+	}
 
-                    ${this.measureMode === 0
-        ? html`
-                              <label>
-                                  ${this._t(
-          "ui_panel",
-          "solark_time_of_use.voltage",
-          "Voltage (V)",
-        )}
-                                  <input
-                                      class="form-control"
-                                      type="number"
-                                      min="0"
-                                      max="6553.5"
-                                      step="0.1"
-                                      .value=${String(period.voltage)}
-                                      .disabled=${this.disabled}
-                                      @change=${(event: Event) =>
-            this._setNumber("voltage", event)}
-                                  />
-                              </label>
-                          `
-        : this.measureMode === 1
-          ? html`
-                                <label>
-                                    ${this._t(
-            "ui_panel",
-            "solark_time_of_use.soc",
-            "SOC (%)",
-          )}
-                                    <input
-                                        class="form-control"
-                                        type="number"
-                                        min="0"
-                                        max="100"
-                                        step="1"
-                                        .value=${String(period.soc)}
-                                        .disabled=${this.disabled}
-                                        @change=${(event: Event) =>
-              this._setNumber("soc", event)}
-                                    />
-                                </label>
-                            `
-          : ""}
+	private _renderValue(value: string): ReturnType<typeof html> {
+		return html`<div class="readonly-value">${value}</div>`;
+	}
 
-                    <label>
-                        ${this._t(
-            "ui_panel",
-            "solark_time_of_use.charge_sell",
-            "Charge / Sell",
-          )}
-                      <select
-                          class="form-control"
-                          .disabled=${this.disabled}
-                          @change=${(event: Event) =>
-        this._setNumber("charge_sell", event)}
-                      >
-                          ${period.charge_sell === 3
-        ? html`
-                                    <option value="3" selected disabled>
-                                        ${this._t(
-          "entity",
-          "sensor.time_of_use_charge_sell_values.state.3",
-          "Charge & Sell",
-        )}
-                                    </option>
-                                `
-        : ""}
+	private _renderNumberField(
+		label: string,
+		value: number,
+		field: TimeOfUsePeriodField,
+		min: number,
+		max: number,
+		step: number,
+	): ReturnType<typeof html> {
+		return html`
+			<label>
+				${label}
+				${this.readOnly
+					? this._renderValue(String(value))
+					: html`
+							<input
+								class="form-control"
+								type="number"
+								min=${min}
+								max=${max}
+								step=${step}
+								.value=${String(value)}
+								.disabled=${this.disabled}
+								@change=${(event: Event) => this._setNumber(field, event)}
+							/>
+						`}
+			</label>
+		`;
+	}
 
-                          ${CHARGE_SELL_VALUES.map(
-          (value) => html`
-                                  <option
-                                      value=${String(value)}
-                                      ?selected=${period.charge_sell === value}
-                                  >
-                                      ${this._t(
-            "entity",
-            `sensor.time_of_use_charge_sell_values.state.${value}`,
-            String(value),
-          )}
-                                  </option>
-                              `,
-        )}
-                      </select>
-                    </label>
-                </div>
-            </section>
-        `;
-  }
+	private _renderChargeSell(): ReturnType<typeof html> {
+		const currentValue = this._t(
+			'entity',
+			`sensor.time_of_use_charge_sell_values.state.${this.period.charge_sell}`,
+			String(this.period.charge_sell),
+		);
 
-  static styles = [
-    solarkStyles,
-    css`
-            .period {
-                padding: 12px 0;
-                border-bottom: 1px solid var(--divider-color);
-            }
+		return html`
+			<label>
+				${this._t('ui_panel', 'solark_time_of_use.charge_sell', 'Charge / Sell')}
+				${this.readOnly
+					? this._renderValue(currentValue)
+					: html`
+							<select
+								class="form-control"
+								.disabled=${this.disabled}
+								.value=${String(this.period.charge_sell)}
+								@change=${(event: Event) => this._setNumber('charge_sell', event)}
+							>
+								${this.period.charge_sell === 3
+									? html` <option value="3" disabled>${currentValue}</option> `
+									: ''}
+								${CHARGE_SELL_VALUES.map(
+									(value) => html`
+										<option value=${String(value)}>
+											${this._t(
+												'entity',
+												`sensor.time_of_use_charge_sell_values.state.${value}`,
+												String(value),
+											)}
+										</option>
+									`,
+								)}
+							</select>
+						`}
+			</label>
+		`;
+	}
 
-            h3 {
-                margin: 0 0 12px;
-                color: var(--primary-text-color);
-                font-size: 16px;
-            }
+	protected render() {
+		if (!this.period) return html``;
 
-            .fields {
-                display: grid;
-                grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-                gap: 12px;
-            }
+		const period = this.period;
 
-            label {
-                display: flex;
-                flex-direction: column;
-                gap: 6px;
-                font-size: 13px;
-                color: var(--secondary-text-color);
-            }
-        `,
-  ];
+		return html`
+			<section class="period" ?data-read-only=${this.readOnly}>
+				<h3>
+					${this._t('ui_panel', 'solark_time_of_use.period', 'Period {period}', {
+						period: period.period,
+					})}
+				</h3>
+
+				<div class="fields">
+					<label>
+						${this._t('ui_panel', 'solark_time_of_use.starting_time', 'Starting Time')}
+						${this.readOnly
+							? this._renderValue(this._formatDisplayTime(period.time))
+							: html`
+									<input
+										class="form-control"
+										type="time"
+										.value=${formatTime(period.time)}
+										.disabled=${this.disabled}
+										@change=${this._setTime}
+									/>
+								`}
+					</label>
+
+					${this._renderNumberField(
+						this._t('ui_panel', 'solark_time_of_use.power', 'Power (W)'),
+						period.power,
+						'power',
+						0,
+						65535,
+						1,
+					)}
+					${this.measureMode === 0
+						? this._renderNumberField(
+								this._t('ui_panel', 'solark_time_of_use.voltage', 'Voltage (V)'),
+								period.voltage,
+								'voltage',
+								0,
+								6553.5,
+								0.1,
+							)
+						: this.measureMode === 1
+							? this._renderNumberField(
+									this._t('ui_panel', 'solark_time_of_use.soc', 'SOC (%)'),
+									period.soc,
+									'soc',
+									0,
+									100,
+									1,
+								)
+							: ''}
+					${this._renderChargeSell()}
+				</div>
+			</section>
+		`;
+	}
+
+	static styles = [
+		solarkStyles,
+		css`
+			.period {
+				padding: 12px 0;
+				border-bottom: 1px solid var(--divider-color);
+			}
+
+			h3 {
+				margin: 0 0 12px;
+				color: var(--primary-text-color);
+				font-size: 16px;
+			}
+
+			.fields {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+				gap: 12px;
+			}
+
+			label {
+				display: flex;
+				flex-direction: column;
+				gap: 6px;
+				font-size: 13px;
+				color: var(--secondary-text-color);
+			}
+
+			.readonly-value {
+				display: flex;
+				align-items: center;
+				min-height: 40px;
+				box-sizing: border-box;
+				padding: 0 12px;
+				border: 1px solid var(--divider-color);
+				border-radius: var(--ha-control-border-radius, 8px);
+				background: var(--secondary-background-color);
+				color: var(--primary-text-color);
+				font-size: var(--ha-font-size-m);
+				cursor: default;
+			}
+
+			.period[data-read-only] .readonly-value {
+				border-style: dashed;
+			}
+		`,
+	];
 }
 
-if (!customElements.get("solark-time-of-use-period")) {
-  customElements.define("solark-time-of-use-period", SolArkTimeOfUsePeriod);
+if (!customElements.get('solark-time-of-use-period')) {
+	customElements.define('solark-time-of-use-period', SolArkTimeOfUsePeriod);
 }

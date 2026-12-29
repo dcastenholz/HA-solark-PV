@@ -1,323 +1,310 @@
-import { LitElement, css, html, nothing } from "lit";
-import { property, state } from "lit/decorators.js";
+import { LitElement, css, html, nothing } from 'lit';
+import { property, state } from 'lit/decorators.js';
 
-import type { HomeAssistant } from "custom-card-helpers";
+import type { HomeAssistant } from 'custom-card-helpers';
 
-import "./components/solark-time-of-use.js";
-import "./components/solark-diagnostics.js";
+import './components/solark-time-of-use.js';
+import './components/solark-diagnostics.js';
 
-import { solarkStyles } from "./styles/solark.styles.js";
+import { getSolArkPanelEntries, type SolArkPanelEntry } from './api/config_entry.js';
+import type { OptionsData } from './option-types.js';
+import { solarkStyles } from './styles/solark.styles.js';
 
-import type {
-  OptionDefinition,
-  OptionsData,
-  OptionsResponse,
-} from "./option-types.js";
-
-type EntityRegistryEntry = {
-  entity_id: string;
-  unique_id: string;
-  platform: string;
-  config_entry_id: string | null;
-};
-
-type ConfigEntry = {
-  entry_id: string;
-  domain: string;
-  options: OptionsData;
-  definitions: OptionDefinition[];
-  optionEntityIds: Record<string, string | null>;
-};
-
-type PanelView =
-  | "overview"
-  | "time-of-use"
-  | "diagnostics";
+type PanelView = 'overview' | 'time-of-use' | 'diagnostics';
 
 type TabShowEvent = CustomEvent<{
-  name: string;
+	name: string;
 }>;
 
 type MenuSelectEvent = CustomEvent<{
-  item: {
-    value: string;
-  };
+	item: {
+		value: string;
+	};
 }>;
 
 export class SolarkPanel extends LitElement {
-  @property({ attribute: false })
-  public hass?: HomeAssistant;
+	@property({ attribute: false })
+	public hass?: HomeAssistant;
 
-  @property({ type: Boolean, reflect: true })
-  public narrow = false;
+	@property({ type: Boolean, reflect: true })
+	public narrow = false;
 
-  @state()
-  private _view: PanelView = "overview";
+	@state()
+	private _view: PanelView = 'overview';
 
-  @state()
-  private _entry?: ConfigEntry;
+	@state()
+	private _entries: SolArkPanelEntry[] = [];
 
-  @state()
-  private _entryError?: string;
+	@state()
+	private _selectedEntryId?: string;
 
-  private _loadingEntry = false;
+	@state()
+	private _entryError?: string;
 
-  static styles = [
-    solarkStyles,
-    css`
-      :host {
-        display: block;
-        height: 100%;
-        padding: 0;
-      }
-    `,
-  ];
+	@state()
+	private _loadingEntry = false;
 
-  protected updated(changed: Map<string, unknown>) {
-    if (changed.has("hass") && this.hass && !this._entry && !this._entryError) {
-      void this._loadEntry();
-    }
-  }
+	static styles = [
+		solarkStyles,
+		css`
+			:host {
+				display: block;
+				height: 100%;
+				padding: 0;
+			}
 
-  private async _loadEntry() {
-    if (!this.hass || this._loadingEntry) return;
+			.entry-selector {
+				display: flex;
+				align-items: center;
+				padding: 0 8px;
+			}
 
-    this._loadingEntry = true;
+			.entry-selector select {
+				min-width: 160px;
+				max-width: 240px;
+				padding: 8px 12px;
+				border-radius: 8px;
+				border: 1px solid var(--divider-color);
+				background: var(--card-background-color);
+				color: var(--primary-text-color);
+				font: inherit;
+			}
 
-    try {
-      const entries = await this.hass.callWS<ConfigEntry[]>({
-        type: "config_entries/get",
-        domain: "solark",
-      });
+			.entry-label {
+				padding: 0 8px;
+				color: var(--primary-text-color);
+				font-size: var(--ha-font-size-m);
+				white-space: nowrap;
+			}
+		`,
+	];
 
-      if (entries.length === 1 && entries[0].domain === "solark") {
-        const entry = entries[0];
+	private get _entry(): SolArkPanelEntry | undefined {
+		return this._entries.find((entry) => entry.entry_id === this._selectedEntryId);
+	}
 
-        const [optionsResponse, entities] = await Promise.all([
-          this.hass.callWS<OptionsResponse>({
-            type: "solark/get_options",
-            entry_id: entry.entry_id,
-          }),
-          this.hass.callWS<EntityRegistryEntry[]>({
-            type: "config/entity_registry/list",
-          }),
-        ]);
+	protected updated(changed: Map<string, unknown>) {
+		if (changed.has('hass') && this.hass && !this._entries.length && !this._entryError) {
+			void this._loadEntries();
+		}
+	}
 
-        const entityIds = Object.fromEntries(
-          optionsResponse.definitions.map(({ key, type }) => {
-            const entityDomain = type === "number" ? "number" : "switch";
+	private async _loadEntries() {
+		if (!this.hass || this._loadingEntry) return;
 
-            const entity = entities.find(
-              (candidate) =>
-                candidate.config_entry_id === entry.entry_id &&
-                candidate.platform === "solark" &&
-                candidate.unique_id === `${entry.entry_id}_${key}` &&
-                candidate.entity_id.startsWith(`${entityDomain}.`),
-            );
+		this._loadingEntry = true;
 
-            return [key, entity?.entity_id ?? null];
-          }),
-        );
+		try {
+			const entries = await getSolArkPanelEntries(this.hass);
 
-        this._entry = {
-          ...entry,
-          options: optionsResponse.options,
-          definitions: optionsResponse.definitions,
-          optionEntityIds: entityIds,
-        };
-      } else {
-        this._entryError = entries.length
-          ? "Multiple Sol-Ark entries were found; options cannot be selected safely."
-          : "No Sol-Ark configuration entry was found.";
-      }
-    } catch (error) {
-      this._entryError = `Could not load Sol-Ark options: ${String(error)}`;
-    } finally {
-      this._loadingEntry = false;
-    }
-  }
+			this._entries = entries;
 
-  private _showOptions = (): void => {
-    if (!this.hass || !this._entry) return;
+			if (!entries.some((entry) => entry.entry_id === this._selectedEntryId)) {
+				this._selectedEntryId = entries[0]?.entry_id;
+			}
+		} catch (error) {
+			this._entryError = `Could not load Sol-Ark options: ${String(error)}`;
+		} finally {
+			this._loadingEntry = false;
+		}
+	}
 
-    this.dispatchEvent(
-      new CustomEvent("show-dialog", {
-        bubbles: true,
-        composed: true,
-        detail: {
-          dialogTag: "dialog-solark-options",
-          dialogImport: () => import("./dialogs/solark-options-dialog.js"),
-          dialogParams: {
-            hass: this.hass,
-            configEntryId: this._entry.entry_id,
-            options: this._entry.options,
-            definitions: this._entry.definitions,
-            entityIds: this._entry.optionEntityIds,
-            onOptionsUpdated: (options: OptionsData) => {
-              this._handleOptionsUpdated(options);
-            },
-          },
-        },
-      }),
-    );
-  };
+	private _handleEntrySelect(event: Event) {
+		const select = event.currentTarget as HTMLSelectElement;
+		this._selectedEntryId = select.value;
 
-  private _handleOptionsUpdated(options: OptionsData) {
-    if (!this._entry) return;
+		if (!this._entry?.options.read_time_of_use_registers && this._view === 'time-of-use') {
+			this._view = 'overview';
+		}
+	}
 
-    this._entry = {
-      ...this._entry,
-      options,
-    };
+	private _showOptions = (): void => {
+		if (!this.hass || !this._entry) return;
 
-    if (
-      !options.read_time_of_use_registers && this._view === "time-of-use"
-    ) {
-      this._view = "overview";
-    }
-  }
+		this.dispatchEvent(
+			new CustomEvent('show-dialog', {
+				bubbles: true,
+				composed: true,
+				detail: {
+					dialogTag: 'dialog-solark-options',
+					dialogImport: () => import('./dialogs/solark-options-dialog.js'),
+					dialogParams: {
+						hass: this.hass,
+						configEntryId: this._entry.entry_id,
+						options: this._entry.options,
+						definitions: this._entry.definitions,
+						entityIds: this._entry.optionEntityIds,
+						onOptionsUpdated: (options: OptionsData) => {
+							this._handleOptionsUpdated(options);
+						},
+					},
+				},
+			}),
+		);
+	};
 
-  private _handleTabShow(event: TabShowEvent) {
-    const view = event.detail.name;
+	private _handleOptionsUpdated(options: OptionsData) {
+		const entry = this._entry;
 
-    if (
-      ["overview", "time-of-use", "diagnostics"].includes(view)
-    ) {
-      this._view = view as PanelView;
-    }
-  }
+		if (!entry) return;
 
-  private _handleMenuSelect(event: MenuSelectEvent) {
-    switch (event.detail.item.value) {
-      case "reload-ui":
-        window.location.reload();
-        break;
-    }
-  }
+		this._entries = this._entries.map((candidate) =>
+			candidate.entry_id === entry.entry_id ? { ...candidate, options } : candidate,
+		);
 
-  private _renderHeader(showTimeOfUse: boolean) {
-    return html`
-      <ha-top-app-bar-fixed .narrow=${this.narrow}>
-        <div slot="title">Sol-Ark</div>
+		if (!options.read_time_of_use_registers && this._view === 'time-of-use') {
+			this._view = 'overview';
+		}
+	}
 
-        <ha-icon-button
-          slot="actionItems"
-          .label=${"Options"}
-          @click=${this._showOptions}
-        >
-          <ha-icon icon="mdi:cog-outline"></ha-icon>
-        </ha-icon-button>
+	private _handleTabShow(event: TabShowEvent) {
+		const view = event.detail.name;
 
-        <ha-dropdown
-          slot="actionItems"
-          placement="bottom-end"
-          @wa-select=${this._handleMenuSelect}
-        >
-          <ha-icon-button
-            slot="trigger"
-            .path=${"M12,8A2,2 0 1,0 12,12A2,2 0 1,0 12,8 M12,2A2,2 0 1,0 12,6A2,2 0 0,0 12,2 M12,14A2,2 0 1,0 12,18A2,2 0 0,0 12,14"}
-            .label=${"Menu"}
-          ></ha-icon-button>
+		if (['overview', 'time-of-use', 'diagnostics'].includes(view)) {
+			this._view = view as PanelView;
+		}
+	}
 
-          <ha-dropdown-item value="reload-ui">
-            Reload UI files
-          </ha-dropdown-item>
-        </ha-dropdown>
+	private _handleMenuSelect(event: MenuSelectEvent) {
+		switch (event.detail.item.value) {
+			case 'reload-ui':
+				window.location.reload();
+				break;
+		}
+	}
 
-        ${this._renderNavigation(showTimeOfUse)}
+	private _renderEntrySelector() {
+		if (!this._entries.length) return nothing;
 
-        ${this._renderContent(showTimeOfUse)}
-      </ha-top-app-bar-fixed>
-    `;
-  }
+		if (this._entries.length === 1) {
+			return html`
+				<div class="entry-selector">
+					<span class="entry-label">${this._entries[0].title}</span>
+				</div>
+			`;
+		}
 
-  private _renderNavigation(showTimeOfUse: boolean) {
-    const views: { id: PanelView; label: string }[] = [
-      { id: "overview", label: "Overview" },
-    ];
+		return html`
+			<div class="entry-selector">
+				<select
+					id="solark-entry-select"
+					aria-label="Select inverter"
+					.value=${this._selectedEntryId ?? ''}
+					@change=${this._handleEntrySelect}
+				>
+					${this._entries.map(
+						(entry) => html` <option value=${entry.entry_id}>${entry.title}</option> `,
+					)}
+				</select>
+			</div>
+		`;
+	}
 
-    if (showTimeOfUse) {
-      views.push(
-        { id: "time-of-use", label: "Time of Use" },
-      );
-    }
+	private _renderHeader(showTimeOfUse: boolean) {
+		return html`
+			<ha-top-app-bar-fixed .narrow=${this.narrow}>
+				<div slot="title">Sol-Ark</div>
 
-    views.push({
-      id: "diagnostics",
-      label: "Diagnostics",
-    });
+				<div slot="actionItems">${this._renderEntrySelector()}</div>
 
-    return html`
-      <ha-tab-group
-        slot="subRow"
-        .active=${this._view}
-        @wa-tab-show=${this._handleTabShow}
-      >
-        ${views.map(
-      ({ id, label }) => html`
-            <ha-tab-group-tab
-              slot="nav"
-              panel=${id}
-              .active=${this._view === id}
-            >
-              ${label}
-            </ha-tab-group-tab>
-          `,
-    )}
-      </ha-tab-group>
-    `;
-  }
+				<ha-icon-button
+					slot="actionItems"
+					.label=${'Options'}
+					.disabled=${!this._entry}
+					@click=${this._showOptions}
+				>
+					<ha-icon icon="mdi:cog-outline"></ha-icon>
+				</ha-icon-button>
 
-  private _renderContent(showTimeOfUse: boolean) {
-    if (this._view === "overview") {
-      return html`
-        <div class="banner">
-          Sol-Ark Integration
-        </div>
-      `;
-    }
+				<ha-dropdown slot="actionItems" placement="bottom-end" @wa-select=${this._handleMenuSelect}>
+					<ha-icon-button
+						slot="trigger"
+						.path=${'M12,8A2,2 0 1,0 12,12A2,2 0 1,0 12,8 M12,2A2,2 0 1,0 12,6A2,2 0 1,0 12,2 M12,14A2,2 0 1,0 12,18A2,2 0 1,0 12,14'}
+						.label=${'Menu'}
+					></ha-icon-button>
 
-    if (!this._entry || !this.hass) {
-      return html`
-        <div class="banner">
-          ${this._entryError ?? "Loading Sol-Ark settings…"}
-        </div>
-      `;
-    }
+					<ha-dropdown-item value="reload-ui"> Reload UI files </ha-dropdown-item>
+				</ha-dropdown>
 
-    switch (this._view) {
-      case "time-of-use":
-        return showTimeOfUse
-          ? html`
-              <solark-time-of-use
-                .hass=${this.hass}
-                .configEntryId=${this._entry.entry_id}
-                .active=${this._view === "time-of-use"}
-              ></solark-time-of-use>
-            `
-          : nothing;
+				${this._renderNavigation(showTimeOfUse)} ${this._renderContent(showTimeOfUse)}
+			</ha-top-app-bar-fixed>
+		`;
+	}
 
-      case "diagnostics":
-        return html`
-          <solark-diagnostics
-            .hass=${this.hass}
-            .configEntryId=${this._entry.entry_id}
-          ></solark-diagnostics>
-        `;
+	private _renderNavigation(showTimeOfUse: boolean) {
+		const views: { id: PanelView; label: string }[] = [{ id: 'overview', label: 'Overview' }];
 
-      default:
-        return nothing;
-    }
-  }
+		if (showTimeOfUse) {
+			views.push({ id: 'time-of-use', label: 'Time of Use' });
+		}
 
-  protected render() {
-    const showTimeOfUse =
-      this._entry?.options.read_time_of_use_registers === true;
+		views.push({
+			id: 'diagnostics',
+			label: 'Diagnostics',
+		});
 
-    return this._renderHeader(showTimeOfUse);
-  }
+		return html`
+			<ha-tab-group slot="subRow" .active=${this._view} @wa-tab-show=${this._handleTabShow}>
+				${views.map(
+					({ id, label }) => html`
+						<ha-tab-group-tab slot="nav" panel=${id} .active=${this._view === id}>
+							${label}
+						</ha-tab-group-tab>
+					`,
+				)}
+			</ha-tab-group>
+		`;
+	}
+
+	private _renderContent(showTimeOfUse: boolean) {
+		console.log(
+			'Sol-Ark register writes:',
+			this._entry?.entry_id,
+			this._entry?.options.enable_register_writes,
+		);
+
+		if (this._loadingEntry) {
+			return html`<div class="banner">Loading Sol-Ark settings…</div>`;
+		}
+
+		if (this._entryError) {
+			return html`<div class="banner">${this._entryError}</div>`;
+		}
+
+		if (!this._entries.length || !this._entry || !this.hass) {
+			return html`<div class="banner">No Sol-Ark configuration entries found.</div>`;
+		}
+
+		return html`
+			${this._view === 'overview' ? html`<div class="banner">Sol-Ark Integration</div>` : nothing}
+			${this._view === 'time-of-use' && showTimeOfUse
+				? html`
+						<solark-time-of-use
+							.hass=${this.hass}
+							.configEntryId=${this._entry.entry_id}
+							.active=${true}
+							.readOnly=${this._entry.options.enable_register_writes !== true}
+						></solark-time-of-use>
+					`
+				: nothing}
+			${this._view === 'diagnostics'
+				? html`
+						<solark-diagnostics
+							.hass=${this.hass}
+							.configEntryId=${this._entry.entry_id}
+						></solark-diagnostics>
+					`
+				: nothing}
+		`;
+	}
+
+	protected render() {
+		const showTimeOfUse = this._entry?.options.read_time_of_use_registers === true;
+
+		return this._renderHeader(showTimeOfUse);
+	}
 }
 
-if (!customElements.get("solark-panel")) {
-  customElements.define("solark-panel", SolarkPanel);
+if (!customElements.get('solark-panel')) {
+	customElements.define('solark-panel', SolarkPanel);
 }
