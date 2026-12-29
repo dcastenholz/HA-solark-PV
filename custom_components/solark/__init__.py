@@ -17,6 +17,7 @@ from .data import SolArkData
 from .helpers.entity_description_helper import EntityDescriptionHelper
 from .ui_support.websocket.entity_data import register_commands as register_entity_data_commands
 from .ui_support.websocket.options import register_commands as register_options_commands
+from .ui_support.websocket.panel import register_commands as register_panel_commands
 from .ui_support.websocket.time_of_use import register_commands as register_time_of_use_commands
 
 _LOGGER = logging.getLogger(__name__)
@@ -90,6 +91,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     _LOGGER.debug("Sol-Ark async_setup called")
 
+    register_panel_commands(hass)
     register_options_commands(hass)
     register_entity_data_commands(hass)
     register_time_of_use_commands(hass)

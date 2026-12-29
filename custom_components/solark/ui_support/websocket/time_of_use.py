@@ -1,22 +1,17 @@
 """WebSocket commands for Sol-Ark Time of Use diagnostics."""
 
-import asyncio
-
 import probatio
 
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.storage import Store
 
 from ...coordinator.coordinator import SolArkCoordinator
 from ..time_of_use.time_of_use import TimeOfUse
-
-_STORAGE_VERSION = 1
-_STORAGE_LOCKS: dict[str, asyncio.Lock] = {}
+from ..time_of_use.time_of_use_storage import TimeOfUseStorage
 
 
-def get_coordinator(
+def _get_coordinator(
     hass: HomeAssistant,
     entry_id: str,
 ) -> SolArkCoordinator:
@@ -27,46 +22,6 @@ def get_coordinator(
         raise HomeAssistantError(f"Config entry '{entry_id}' was not found.")
 
     return entry.runtime_data.coordinator
-
-
-def get_storage(
-    hass: HomeAssistant,
-    entry_id: str,
-) -> Store[dict[str, object]]:
-    """Get the persistent Time of Use configuration store."""
-    return Store(
-        hass,
-        _STORAGE_VERSION,
-        f"solark.time_of_use.{entry_id}",
-    )
-
-
-def get_storage_lock(entry_id: str) -> asyncio.Lock:
-    """Get the lock for a config entry's storage."""
-    if entry_id not in _STORAGE_LOCKS:
-        _STORAGE_LOCKS[entry_id] = asyncio.Lock()
-
-    return _STORAGE_LOCKS[entry_id]
-
-
-async def load_configurations(
-    hass: HomeAssistant,
-    entry_id: str,
-) -> dict[str, dict[str, object]]:
-    """Load saved Time of Use configurations."""
-    data = await get_storage(hass, entry_id).async_load()
-
-    if data is None:
-        return {}
-
-    configurations = data.get("configurations")
-
-    if not isinstance(configurations, dict):
-        raise HomeAssistantError("Invalid saved Time of Use configuration data.")
-
-    return {
-        name: configuration for name, configuration in configurations.items() if isinstance(name, str) and isinstance(configuration, dict)
-    }
 
 
 def require_entry_id(msg: dict[str, object]) -> str:
@@ -117,30 +72,14 @@ def require_time_of_use_data(msg: dict[str, object]) -> dict[str, object]:
     return data
 
 
-def require_configuration(
-    configuration: dict[str, object],
-) -> tuple[str, dict[str, object]]:
-    """Return the description and Time of Use data from a saved configuration."""
-    description = configuration.get("description")
-    time_of_use = configuration.get("time_of_use")
-
-    if not isinstance(description, str):
-        raise HomeAssistantError("Invalid saved configuration description.")
-
-    if not isinstance(time_of_use, dict):
-        raise HomeAssistantError("Invalid saved Time of Use configuration.")
-
-    return description, time_of_use
-
-
 @websocket_api.websocket_command(
     {
-        probatio.Required("type"): "solark/get_time_of_use",
+        probatio.Required("type"): "solark/get_current_time_of_use",
         probatio.Required("entry_id"): str,
     }
 )
 @websocket_api.async_response
-async def websocket_get_time_of_use(
+async def websocket_get_current_time_of_use(
     hass: HomeAssistant,
     connection: websocket_api.ActiveConnection,
     msg: dict[str, object],
@@ -165,13 +104,13 @@ async def websocket_get_time_of_use(
 
 @websocket_api.websocket_command(
     {
-        probatio.Required("type"): "solark/set_time_of_use",
+        probatio.Required("type"): "solark/save_time_of_use",
         probatio.Required("entry_id"): str,
         probatio.Required("time_of_use"): dict,
     }
 )
 @websocket_api.async_response
-async def websocket_set_time_of_use(
+async def websocket_save_time_of_use(
     hass: HomeAssistant,
     connection: websocket_api.ActiveConnection,
     msg: dict[str, object],
@@ -184,10 +123,10 @@ async def websocket_set_time_of_use(
     assert isinstance(msg_id, int)
 
     try:
-        coordinator = get_coordinator(hass, require_entry_id(msg))
+        coordinator = _get_coordinator(hass, require_entry_id(msg))
         time_of_use = TimeOfUse.deserialize(require_time_of_use_data(msg))
 
-        await time_of_use.write_registers(coordinator)
+        await time_of_use.write_to_registers(coordinator)
 
         connection.send_result(msg_id)
 
@@ -217,18 +156,9 @@ async def websocket_list_time_of_use(
     assert isinstance(msg_id, int)
 
     try:
-        entry_id = require_entry_id(msg)
-        configurations = await load_configurations(hass, entry_id)
+        storage = TimeOfUseStorage(hass, require_entry_id(msg))
 
-        saved_configurations = {name: require_configuration(configuration)[0] for name, configuration in configurations.items()}
-
-        connection.send_result(
-            msg_id,
-            {
-                "names": sorted(saved_configurations),
-                "descriptions": saved_configurations,
-            },
-        )
+        connection.send_result(msg_id, await storage.async_list())
 
     except HomeAssistantError:
         raise
@@ -238,7 +168,7 @@ async def websocket_list_time_of_use(
 
 @websocket_api.websocket_command(
     {
-        probatio.Required("type"): "solark/save_time_of_use",
+        probatio.Required("type"): "solark/store_time_of_use",
         probatio.Required("entry_id"): str,
         probatio.Required("name"): str,
         probatio.Required("description"): str,
@@ -246,7 +176,7 @@ async def websocket_list_time_of_use(
     }
 )
 @websocket_api.async_response
-async def websocket_save_time_of_use(
+async def websocket_store_time_of_use(
     hass: HomeAssistant,
     connection: websocket_api.ActiveConnection,
     msg: dict[str, object],
@@ -259,22 +189,12 @@ async def websocket_save_time_of_use(
     assert isinstance(msg_id, int)
 
     try:
-        entry_id = require_entry_id(msg)
+        storage = TimeOfUseStorage(hass, require_entry_id(msg))
         name = require_name(msg)
         description = require_description(msg)
-
         time_of_use = TimeOfUse.deserialize(require_time_of_use_data(msg))
 
-        configuration = {
-            "description": description,
-            "time_of_use": time_of_use.serialize(),
-        }
-
-        async with get_storage_lock(entry_id):
-            configurations = await load_configurations(hass, entry_id)
-            configurations[name] = configuration
-
-            await get_storage(hass, entry_id).async_save({"configurations": configurations})
+        await storage.async_store(name, description, time_of_use)
 
         connection.send_result(msg_id)
 
@@ -305,17 +225,10 @@ async def websocket_load_time_of_use(
     assert isinstance(msg_id, int)
 
     try:
-        entry_id = require_entry_id(msg)
+        storage = TimeOfUseStorage(hass, require_entry_id(msg))
         name = require_name(msg)
 
-        configurations = await load_configurations(hass, entry_id)
-        configuration = configurations.get(name)
-
-        if configuration is None:
-            raise HomeAssistantError(f"Saved configuration '{name}' was not found.")
-
-        _, time_of_use_data = require_configuration(configuration)
-        time_of_use = TimeOfUse.deserialize(time_of_use_data)
+        time_of_use = await storage.async_load(name)
 
         connection.send_result(msg_id, time_of_use.serialize())
 
@@ -327,8 +240,8 @@ async def websocket_load_time_of_use(
 
 def register_commands(hass: HomeAssistant) -> None:
     """Register the Time of Use WebSocket commands."""
-    websocket_api.async_register_command(hass, websocket_get_time_of_use)
-    websocket_api.async_register_command(hass, websocket_set_time_of_use)
-    websocket_api.async_register_command(hass, websocket_list_time_of_use)
+    websocket_api.async_register_command(hass, websocket_get_current_time_of_use)
     websocket_api.async_register_command(hass, websocket_save_time_of_use)
+    websocket_api.async_register_command(hass, websocket_list_time_of_use)
+    websocket_api.async_register_command(hass, websocket_store_time_of_use)
     websocket_api.async_register_command(hass, websocket_load_time_of_use)
