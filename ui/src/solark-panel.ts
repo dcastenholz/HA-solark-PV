@@ -56,6 +56,7 @@ export class SolarkPanel extends LitElement {
 			.entry-selector {
 				display: flex;
 				align-items: center;
+				gap: 8px;
 				padding: 0 8px;
 			}
 
@@ -186,6 +187,7 @@ export class SolarkPanel extends LitElement {
 
 		return html`
 			<div class="entry-selector">
+				<label for="solark-entry-select">Inverter:</label>
 				<select
 					id="solark-entry-select"
 					aria-label="Select inverter"

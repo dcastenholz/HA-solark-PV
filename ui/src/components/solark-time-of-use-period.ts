@@ -1,7 +1,7 @@
 import { LitElement, html, css } from 'lit';
 import { property } from 'lit/decorators.js';
 
-import { solarkStyles } from '../styles/solark.styles.js';
+import { solArkTimeOfUseStyles } from '../styles/solark-time-of-use.styles.js';
 
 import type { SolArkLocalize, SolArkTranslationCategory } from '../translation.js';
 
@@ -233,53 +233,7 @@ export class SolArkTimeOfUsePeriod extends LitElement {
 		`;
 	}
 
-	static styles = [
-		solarkStyles,
-		css`
-			.period {
-				padding: 12px 0;
-				border-bottom: 1px solid var(--divider-color);
-			}
-
-			h3 {
-				margin: 0 0 12px;
-				color: var(--primary-text-color);
-				font-size: 16px;
-			}
-
-			.fields {
-				display: grid;
-				grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-				gap: 12px;
-			}
-
-			label {
-				display: flex;
-				flex-direction: column;
-				gap: 6px;
-				font-size: 13px;
-				color: var(--secondary-text-color);
-			}
-
-			.readonly-value {
-				display: flex;
-				align-items: center;
-				min-height: 40px;
-				box-sizing: border-box;
-				padding: 0 12px;
-				border: 1px solid var(--divider-color);
-				border-radius: var(--ha-control-border-radius, 8px);
-				background: var(--secondary-background-color);
-				color: var(--primary-text-color);
-				font-size: var(--ha-font-size-m);
-				cursor: default;
-			}
-
-			.period[data-read-only] .readonly-value {
-				border-style: dashed;
-			}
-		`,
-	];
+	static styles = [solArkTimeOfUseStyles];
 }
 
 if (!customElements.get('solark-time-of-use-period')) {

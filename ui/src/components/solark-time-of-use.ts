@@ -620,37 +620,7 @@ export class SolArkTimeOfUse extends LitElement {
 		`;
 	}
 
-	static styles = [
-		solarkStyles,
-		solArkTimeOfUseStyles,
-		css`
-			.top-actions {
-				display: flex;
-				justify-content: flex-end;
-				align-items: center;
-				gap: 8px;
-				margin-bottom: 16px;
-			}
-
-			.read-only-notice {
-				display: flex;
-				align-items: center;
-				gap: 8px;
-				margin-bottom: 16px;
-				padding: 10px 12px;
-				border: 1px solid var(--divider-color);
-				border-radius: var(--ha-card-border-radius, 12px);
-				background: var(--secondary-background-color);
-				color: var(--secondary-text-color);
-				font-size: var(--ha-font-size-s);
-			}
-
-			.read-only-notice ha-icon {
-				flex: 0 0 auto;
-				color: var(--secondary-text-color);
-			}
-		`,
-	];
+	static styles = [solarkStyles, solArkTimeOfUseStyles];
 }
 
 if (!customElements.get('solark-time-of-use')) {

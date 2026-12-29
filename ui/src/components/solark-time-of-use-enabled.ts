@@ -166,7 +166,6 @@ export class SolArkTimeOfUseEnabled extends LitElement {
 	}
 
 	static styles = [
-		solarkStyles,
 		css`
 			.enabled {
 				padding: 12px 0;
