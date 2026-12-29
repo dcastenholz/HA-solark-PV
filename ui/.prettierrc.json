@@ -1,8 +1,8 @@
 {
-    "useTabs": true,
-    "tabWidth": 1,
-    "printWidth": 100,
-    "singleQuote": true,
-    "trailingComma": "all",
-    "embeddedLanguageFormatting": "auto"
+	"useTabs": true,
+	"tabWidth": 2,
+	"printWidth": 100,
+	"singleQuote": true,
+	"trailingComma": "all",
+	"embeddedLanguageFormatting": "auto"
 }
