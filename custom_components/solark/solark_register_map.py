@@ -1,12 +1,8 @@
 """SolArk Modbus Register Map."""
 
-from typing import TypeVar
-
-from .const import BATT_MEASURE_MODE, GEN_RELAY_STATUS, GRID_RELAY_STATUS, TOU_MODE
+from .const import BATT_MEASURE_MODE, GEN_RELAY_STATUS, GRID_RELAY_STATUS
 from .fault_info import translate_fault_code_to_messages
 from .register_map import CONFIG, DIAGNOSTIC, DataType, DeviceClass, NativeUnit, RegisterMap, RegisterMapEntry, StateClass
-
-T = TypeVar("T", bound="RegisterMap")  # T is the real subclass
 
 """SolArk Modbus Register Map class"""
 
@@ -745,6 +741,16 @@ class SolArkRegisterMap(RegisterMap["SolArkRegisterMap"]):
     )
 
     # Time of Use Registers
+    RAW_TOU_ENABLED = RegisterMapEntry(
+        address=248,
+        key="tou_enabled_raw",
+        data_type=DataType.UINT16,
+        name="TOU Enabled Raw Value",
+        state_class=StateClass.NONE,
+        entity_registry_enabled_default=False,
+        entity_category=DIAGNOSTIC,
+    )
+
     TOU1_TIME = RegisterMapEntry(
         address=250,
         key="tou1_time",
@@ -1069,62 +1075,82 @@ class SolArkRegisterMap(RegisterMap["SolArkRegisterMap"]):
     )
 
     @staticmethod
-    def value_is_injected(register_map: "SolArkRegisterMap", entry: RegisterMapEntry):
+    def value_is_injected(register_map: "SolArkRegisterMap", entry: RegisterMapEntry) -> None:
         # Value is injected into the data dictionary
         return
 
     @staticmethod
-    def fault_code_to_message(register_map: "SolArkRegisterMap", entry: RegisterMapEntry):
+    def fault_code_to_message(register_map: "SolArkRegisterMap", entry: RegisterMapEntry) -> None:
         fault_message_list = translate_fault_code_to_messages(int(register_map.FAULT_INFO_RAW))
-        entry.register_value = ", ".join(fault_message_list)
+        register_map.FAULTMSG = ", ".join(fault_message_list)
 
     @staticmethod
-    def pv_input_power(register_map: "SolArkRegisterMap", entry: RegisterMapEntry):
-        entry.register_value = register_map.PV1_P + register_map.PV2_P + register_map.PV3_P
+    def pv_input_power(register_map: "SolArkRegisterMap", entry: RegisterMapEntry) -> None:
+        register_map.PV_P = register_map.PV1_P + register_map.PV2_P + register_map.PV3_P
 
     @staticmethod
-    def grid_relay_status(register_map: "SolArkRegisterMap", entry: RegisterMapEntry):
-        raw: int = int(register_map.GRID_RLY_RAW)
-        entry.register_value = GRID_RELAY_STATUS.get(int(raw), "Unknown") if raw is not None else "Unknown"
+    def grid_relay_status(register_map: "SolArkRegisterMap", entry: RegisterMapEntry) -> None:
+        raw: int = register_map.GRID_RLY_RAW
+
+        register_map.GRID_RLY = GRID_RELAY_STATUS.get(raw, "Unknown") if raw is not None else "Unknown"
 
     @staticmethod
-    def gen_relay_status(register_map: "SolArkRegisterMap", entry: RegisterMapEntry):
-        raw: int = int(register_map.GEN_RLY_RAW) & 0x0F  # mask low 4 bits
-        entry.register_value = GEN_RELAY_STATUS.get(int(raw), "Unknown") if raw is not None else "Unknown"
+    def gen_relay_status(register_map: "SolArkRegisterMap", entry: RegisterMapEntry) -> None:
+        raw: int = register_map.GEN_RLY_RAW
+
+        register_map.GEN_RLY = GEN_RELAY_STATUS.get(raw & 0x0F, "Unknown") if raw is not None else "Unknown"
 
     @staticmethod
-    def batt_measure_mode_status(register_map: "SolArkRegisterMap", entry: RegisterMapEntry):
-        if register_map.BATT_MEASURE_MODE_RAW.register_value is None:
+    def batt_measure_mode_status(
+        register_map: "SolArkRegisterMap",
+        entry: RegisterMapEntry,
+    ) -> None:
+        raw: int = register_map.BATT_MEASURE_MODE_RAW
+
+        if raw is None:
             return
-        raw: int = int(register_map.BATT_MEASURE_MODE_RAW)
-        entry.register_value = BATT_MEASURE_MODE.get(int(raw), "Unknown") if raw is not None else "Unknown"
+
+        register_map.BATT_MEASURE_MODE = BATT_MEASURE_MODE.get(raw, "Unknown")
 
     @staticmethod
-    def tou_days_status(register_map: "SolArkRegisterMap", entry: RegisterMapEntry):
-        if entry.register_value is None:
+    def tou_days_status(
+        register_map: "SolArkRegisterMap",
+        entry: RegisterMapEntry,
+    ) -> None:
+        value = register_map.RAW_TOU_ENABLED
+
+        if value is None:
             return
-        raw = int(entry.register_value)
+
+        raw = int(value)
+
         if not (raw & 0x01):
-            entry.register_value = "ALL DAYS OFF"
+            register_map.TOU_DAYS = "ALL DAYS OFF"
             return
 
         days = []
-        if raw & (1 << 1): days.append("Mon")
-        if raw & (1 << 2): days.append("Tue")
-        if raw & (1 << 3): days.append("Wed")
-        if raw & (1 << 4): days.append("Thu")
-        if raw & (1 << 5): days.append("Fri")
-        if raw & (1 << 6): days.append("Sat")
-        if raw & (1 << 7): days.append("Sun")
-        
-        entry.register_value = ", ".join(days) if days else "None"
+        if raw & (1 << 1):
+            days.append("Mon")
+        if raw & (1 << 2):
+            days.append("Tue")
+        if raw & (1 << 3):
+            days.append("Wed")
+        if raw & (1 << 4):
+            days.append("Thu")
+        if raw & (1 << 5):
+            days.append("Fri")
+        if raw & (1 << 6):
+            days.append("Sat")
+        if raw & (1 << 7):
+            days.append("Sun")
 
+        register_map.TOU_DAYS = ", ".join(days) if days else "None"
 
     TOU_DAYS = RegisterMapEntry(
-        address=248,
+        source_is_register_read=False,
         key="tou_days",
-        data_type=DataType.UINT16,
-        name="TOU DAYS",
+        data_type=DataType.STRING,
+        name="TOU Days",
         post_process_method=tou_days_status,
         entity_category=DIAGNOSTIC,
     )
@@ -1156,7 +1182,7 @@ class SolArkRegisterMap(RegisterMap["SolArkRegisterMap"]):
     GRID_RLY = RegisterMapEntry(
         source_is_register_read=False,
         key="grid_rly",
-        data_type=DataType.INT16,
+        data_type=DataType.STRING,
         name="Grid Relay",
         icon="mdi:electric-switch",
         state_class=StateClass.NONE,
@@ -1166,7 +1192,7 @@ class SolArkRegisterMap(RegisterMap["SolArkRegisterMap"]):
     GEN_RLY = RegisterMapEntry(
         source_is_register_read=False,
         key="gen_rly",
-        data_type=DataType.INT16,
+        data_type=DataType.STRING,
         name="Generator Relay",
         icon="mdi:electric-switch",
         state_class=StateClass.NONE,

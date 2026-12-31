@@ -1,12 +1,12 @@
+from __future__ import annotations
+
 import logging
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from enum import Enum, StrEnum
-from typing import Any, Callable, Generic, Iterator, Optional, TypeVar, Union
+from typing import Any, Generic, Optional, TypeVar, Union, cast, overload
 
-from homeassistant.components.sensor import (
-    SensorDeviceClass,
-    SensorStateClass,
-)
+from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import (
     PERCENTAGE,
     EntityCategory,
@@ -17,8 +17,6 @@ from homeassistant.const import (
     UnitOfPower,
     UnitOfTemperature,
 )
-
-from .sensor_entity_description import SolArkModbusSensorEntityDescription
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -84,20 +82,19 @@ DIAGNOSTIC = EntityCategory.DIAGNOSTIC
 # TODO - Add config entities
 CONFIG = EntityCategory.CONFIG
 
+TValue = TypeVar("TValue")
+
 
 # ----------------------------------
 # Register Map Entry
 # ----------------------------------
-@dataclass()
-class RegisterMapEntry:
+@dataclass(frozen=True)
+class RegisterMapEntry[TValue]:
     key: str
     data_type: DataType
     name: str
     source_is_register_read: bool = True  # True if value comes directly from register read, False if calculated from other values
     address: int = -1
-    register_value: RegisterValue = (
-        None  # This will hold the decoded value after reading registers, or the calculated value if source_is_register_read is False
-    )
     icon: str = ""
     scale: float = 1.0
     offset: int = 0
@@ -107,14 +104,61 @@ class RegisterMapEntry:
     state_class: StateClass = StateClass.NONE
     entity_registry_enabled_default: bool = True
     entity_category: EntityCategory | None = None
-    post_process_method: Optional[Callable[[Any, "RegisterMapEntry"], None]] = None
+    post_process_method: Optional[Callable[[Any, RegisterMapEntry], None]] = None
     description: str | None = None
     ha_platform: str | None = None  # Optional platform override (number, switch, time)
     step: float | None = None  # Optional step value for number entities
     min_value: float | None = None  # Optional min value for number entities
     max_value: float | None = None  # Optional max value for number entities
 
-    last_read_successful: bool = False
+    # ----------------------------------
+    # Descriptor methods to minimize code changes required for holding the register values in instances of SolArkRegisterMap
+    # ----------------------------------
+    @overload
+    def __get__(
+        self,
+        instance: None,
+        owner: type[RegisterMap[Any]],
+    ) -> RegisterMapEntry[TValue]: ...
+
+    @overload
+    def __get__(
+        self,
+        instance: RegisterMap[Any],
+        owner: type[RegisterMap[Any]] | None = None,
+    ) -> TValue | None: ...
+
+    def __get__(
+        self,
+        instance: RegisterMap[Any] | None,
+        owner: type[RegisterMap[Any]] | None = None,
+    ) -> RegisterMapEntry[TValue] | TValue | None:
+        """Return the register definition or its instance-specific value.
+
+        When accessed through the class, return this RegisterMapEntry descriptor,
+        which provides the register's metadata and definition.
+
+        When accessed through a RegisterMap instance, return the value stored
+        for this entry in that instance's register state, or None if no value
+        has been stored.
+        """
+        if instance is None:
+            return self
+
+        return cast(TValue | None, instance.get_register_value(self))
+
+    def __set__(
+        self,
+        instance: RegisterMap[Any],
+        value: TValue | None,
+    ) -> None:
+        """Set the instance-specific value for this register entry.
+
+        Store the supplied value in the owning RegisterMap instance rather
+        than modifying the shared class-level register definition. Passing
+        None clears the stored value.
+        """
+        instance.set_register_value(self, value)
 
     def __post_init__(self):
         if self.source_is_register_read:
@@ -134,43 +178,6 @@ class RegisterMapEntry:
             # If not read from register, address must be -1
             if self.address != -1:
                 raise ValueError(f"RegisterMapEntry {self.key} should not have an address since it's not read directly from a register")
-
-    def __add__(self, other: Union["RegisterMapEntry", NumericValue]) -> NumericValue:
-        """Add this entry to another entry or numeric value."""
-        self_val: NumericValue
-        if isinstance(self.register_value, (int, float)):
-            self_val = self.register_value
-        else:
-            raise TypeError(f"Cannot use non-numeric register_value {self.register_value}")
-
-        if isinstance(other, RegisterMapEntry):
-            if isinstance(other.register_value, (int, float)):
-                return self_val + other.register_value
-            else:
-                raise TypeError(f"Cannot add non-numeric register_value {other.register_value}")
-        elif isinstance(other, (int, float)):
-            return self_val + other
-        else:
-            raise TypeError(f"Cannot add RegisterMapEntry with {type(other)}")
-
-    def __radd__(self, other: NumericValue) -> NumericValue:
-        """Support int/float + RegisterMapEntry"""
-        if isinstance(other, (int, float)):
-            if isinstance(self.register_value, (int, float)):
-                return other + self.register_value
-            else:
-                raise TypeError(f"Cannot use non-numeric register_value {self.register_value}")
-        return NotImplemented
-
-    def __int__(self) -> int:
-        if isinstance(self.register_value, (int, float)):
-            return int(self.register_value)
-        raise TypeError(f"Cannot convert non-numeric register_value {self.register_value} to int")
-
-    def __float__(self) -> float:
-        if isinstance(self.register_value, (int, float)):
-            return float(self.register_value)
-        raise TypeError(f"Cannot convert non-numeric register_value {self.register_value} to float")
 
     def post_process(self, register_map: Any) -> None:
         if self.post_process_method is not None:
@@ -216,6 +223,12 @@ class RegisterMapEntry:
         }
 
 
+@dataclass
+class RegisterMapEntryState:
+    register_value: RegisterValue = None
+    last_read_successful: bool = False
+
+
 # ----------------------------------
 # Type variable for the real subclass
 # ----------------------------------
@@ -225,54 +238,93 @@ T = TypeVar("T", bound="RegisterMap")
 # ----------------------------------
 # Register Map
 # ----------------------------------
-@dataclass
 class RegisterMap(Generic[T]):
     """Base class for register maps that collects RegisterMapEntry class attributes across inheritance."""
 
     def __init__(self):
-        # Collect all RegisterMapEntry attributes from the class and parent classes
-        entries_to_sort: dict[str, "RegisterMapEntry"] = {}
+        # Collect all RegisterMapEntry attributes from the class and parent classes.
+        entries: dict[str, RegisterMapEntry[Any]] = {}
 
-        # Collect all RegisterMapEntry attributes from the base and derived classes.
-        # Iterate the class hierarchy (MRO) from base → derived so that derived
-        # class entries override any entries with the same name from the base class.
-        for cls in reversed(self.__class__.__mro__):
-            for attr_name, attr_value in cls.__dict__.items():
-                if isinstance(attr_value, RegisterMapEntry):
-                    entries_to_sort[attr_name] = attr_value
+        for base in reversed(type(self).__mro__):
+            for name, value in vars(base).items():
+                if isinstance(value, RegisterMapEntry):
+                    entries[name] = value
 
-        # Sorted list of entries by address
-        self._sorted: list["RegisterMapEntry"] = sorted(entries_to_sort.values(), key=lambda e: e.address)
+        self._map: dict[str, RegisterMapEntry[Any]] = entries
 
-        # Ensure no overlapping address ranges
-        prev = None
-        for entry in self.entries_register_read:
-            if prev is not None:
-                prev_end = prev.address + prev.register_length - 1
-                if entry.address <= prev_end:
-                    raise ValueError(
-                        f"Register overlap detected: "
-                        f"{prev} [{prev.address}-{prev_end}] overlaps "
-                        f"{entry} [{entry.address}-{entry.address + entry.register_length - 1}]"
-                    )
-            prev = entry
+        # Sorted list of entries by address.
+        self._sorted: list[RegisterMapEntry[Any]] = sorted(entries.values(), key=lambda entry: entry.address)
 
-        # Error flag
+        # Store runtime values separately from the class-level register definitions.
+        self._entries_by_key: dict[str, RegisterMapEntry[Any]] = {}
+
+        for entry in entries.values():
+            if entry.key in self._entries_by_key:
+                raise ValueError(f"Duplicate RegisterMapEntry key {entry.key}")
+
+            self._entries_by_key[entry.key] = entry
+
+        self._entry_states: dict[str, RegisterMapEntryState] = {key: RegisterMapEntryState() for key in self._entries_by_key}
+
+        # Error flag.
         self._error: bool = False
 
-    # TODO - deduplicate this with __init__ and __init_subclass__. We should be able to just do this in __init_subclass__ and
-    #  then the instance can just copy the class-level _map and _sorted to instance-level variables if needed.
-    def __init_subclass__(cls, **kwargs):
-        super().__init_subclass__(**kwargs)
-        # Collect all RegisterMapEntry class attributes
-        entries = {name: value for name, value in cls.__dict__.items() if isinstance(value, RegisterMapEntry)}
-        cls._map = entries
-        cls._sorted = sorted(entries.values(), key=lambda e: e.address)
-        cls._error = False
+        self._validate_register_ranges()
 
-    def get_entry(self, key: str) -> "RegisterMapEntry | None":
-        """Get a RegisterMapEntry by key."""
-        return self._map.get(key)
+    def _validate_register_ranges(self) -> None:
+        """Validate that register-backed entries do not overlap."""
+        entries = sorted(
+            self.entries_register_read,
+            key=lambda entry: entry.address,
+        )
+
+        for previous, current in zip(entries, entries[1:]):
+            previous_end = previous.address + previous.register_length - 1
+
+            if current.address <= previous_end:
+                raise ValueError(f"Register overlap between {previous.key} and {current.key}")
+
+    def _get_entry_state(
+        self,
+        entry: RegisterMapEntry[Any],
+    ) -> RegisterMapEntryState:
+        """Get the runtime state for an entry belonging to this register map."""
+        map_entry = self._entries_by_key.get(entry.key)
+
+        if map_entry is not entry:
+            raise ValueError(f"RegisterMapEntry {entry.key} does not belong to this register map")
+
+        return self._entry_states[entry.key]
+
+    def get_register_value(
+        self,
+        entry: RegisterMapEntry[Any],
+    ) -> RegisterValue:
+        """Get the runtime value for a register map entry."""
+        return self._get_entry_state(entry).register_value
+
+    def set_register_value(
+        self,
+        entry: RegisterMapEntry[Any],
+        value: RegisterValue,
+    ) -> None:
+        """Set the runtime value for a register map entry."""
+        self._get_entry_state(entry).register_value = value
+
+    def get_last_read_successful(
+        self,
+        entry: RegisterMapEntry[Any],
+    ) -> bool:
+        """Get whether the last read of a register map entry was successful."""
+        return self._get_entry_state(entry).last_read_successful
+
+    def set_last_read_successful(
+        self,
+        entry: RegisterMapEntry[Any],
+        value: bool,
+    ) -> None:
+        """Set whether the last read of a register map entry was successful."""
+        self._get_entry_state(entry).last_read_successful = value
 
     def is_error(self) -> bool:
         """Return whether an error occurred."""
@@ -282,91 +334,138 @@ class RegisterMap(Generic[T]):
         """Set error flag."""
         self._error = value
 
-    def __getitem__(self, key: str) -> "RegisterMapEntry":
+    def __getitem__(self, key: str) -> RegisterMapEntry:
         return self._map[key]
 
-    def __iter__(self) -> Iterator["RegisterMapEntry"]:
+    def __iter__(self) -> Iterator[RegisterMapEntry]:
         return iter(self._sorted)
 
-    def as_dict(self) -> dict[str, "RegisterValue"]:
-        return {entry.key: entry.register_value for entry in self._sorted}
-
-    def is_empty(self) -> bool:
-        return len(self._map) == 0
+    def as_dict(self) -> dict[str, RegisterValue]:
+        return {entry.key: self.get_register_value(entry) for entry in self._sorted}
 
     def sensor_types(self) -> dict[str, Any]:
         """Return the sensor types."""
         from .sensor_entity_description import SolArkModbusSensorEntityDescription
-        allowed = {"name", "key", "device_class", "state_class", "native_unit_of_measurement", "icon", "entity_category", "entity_registry_enabled_default", "address"}
+
+        allowed = {
+            "name",
+            "key",
+            "device_class",
+            "state_class",
+            "native_unit_of_measurement",
+            "icon",
+            "entity_category",
+            "entity_registry_enabled_default",
+            "address",
+        }
         return {
-            entry.key: SolArkModbusSensorEntityDescription(
-                **{k: v for k, v in entry.from_register_map_entry().items() if k in allowed}
-            )
-            for entry in self._sorted if entry.ha_platform in (None, "sensor")
+            entry.key: SolArkModbusSensorEntityDescription(**{k: v for k, v in entry.from_register_map_entry().items() if k in allowed})
+            for entry in self._sorted
+            if entry.ha_platform in (None, "sensor")
         }
 
     def number_types(self) -> dict[str, Any]:
         """Return the number types."""
         from .number import SolArkModbusNumberEntityDescription
-        allowed = {"name", "key", "device_class", "native_unit_of_measurement", "icon", "entity_category", "entity_registry_enabled_default", "address", "native_min_value", "native_max_value", "native_step", "scale"}
+
+        allowed = {
+            "name",
+            "key",
+            "device_class",
+            "native_unit_of_measurement",
+            "icon",
+            "entity_category",
+            "entity_registry_enabled_default",
+            "address",
+            "native_min_value",
+            "native_max_value",
+            "native_step",
+            "scale",
+        }
         return {
-            entry.key: SolArkModbusNumberEntityDescription(
-                **{k: v for k, v in entry.from_register_map_entry().items() if k in allowed}
-            )
-            for entry in self._sorted if entry.ha_platform == "number"
+            entry.key: SolArkModbusNumberEntityDescription(**{k: v for k, v in entry.from_register_map_entry().items() if k in allowed})
+            for entry in self._sorted
+            if entry.ha_platform == "number"
         }
 
     def switch_types(self) -> dict[str, Any]:
         """Return the switch types."""
         from .switch import SolArkModbusSwitchEntityDescription
-        allowed = {"name", "key", "device_class", "icon", "entity_category", "entity_registry_enabled_default", "address"}
+
+        allowed = {
+            "name",
+            "key",
+            "device_class",
+            "icon",
+            "entity_category",
+            "entity_registry_enabled_default",
+            "address",
+        }
         return {
-            entry.key: SolArkModbusSwitchEntityDescription(
-                **{k: v for k, v in entry.from_register_map_entry().items() if k in allowed}
-            )
-            for entry in self._sorted if entry.ha_platform == "switch"
+            entry.key: SolArkModbusSwitchEntityDescription(**{k: v for k, v in entry.from_register_map_entry().items() if k in allowed})
+            for entry in self._sorted
+            if entry.ha_platform == "switch"
         }
 
     def time_types(self) -> dict[str, Any]:
         """Return the time types."""
         from .time import SolArkModbusTimeEntityDescription
-        allowed = {"name", "key", "device_class", "icon", "entity_category", "entity_registry_enabled_default", "address"}
+
+        allowed = {
+            "name",
+            "key",
+            "device_class",
+            "icon",
+            "entity_category",
+            "entity_registry_enabled_default",
+            "address",
+        }
         return {
-            entry.key: SolArkModbusTimeEntityDescription(
-                **{k: v for k, v in entry.from_register_map_entry().items() if k in allowed}
-            )
-            for entry in self._sorted if entry.ha_platform == "time"
+            entry.key: SolArkModbusTimeEntityDescription(**{k: v for k, v in entry.from_register_map_entry().items() if k in allowed})
+            for entry in self._sorted
+            if entry.ha_platform == "time"
         }
 
     def select_types(self) -> dict[str, Any]:
         """Return the select types."""
         from .select import SolArkModbusSelectEntityDescription
-        allowed = {"name", "key", "device_class", "icon", "entity_category", "entity_registry_enabled_default", "address", "options"}
-        
+
+        allowed = {
+            "name",
+            "key",
+            "device_class",
+            "icon",
+            "entity_category",
+            "entity_registry_enabled_default",
+            "address",
+            "options",
+        }
+
         # Default options for TOU Charge & Sell
         tou_options = ["None", "Charge", "Sell", "Charge & Sell"]
-        
+
         return {
             entry.key: SolArkModbusSelectEntityDescription(
                 **{k: v for k, v in entry.from_register_map_entry().items() if k in allowed},
-                options=tou_options if entry.ha_platform == "select" else []
+                options=tou_options,
             )
-            for entry in self._sorted if entry.ha_platform == "select"
+            for entry in self._sorted
+            if entry.ha_platform == "select"
         }
 
-    def init(self):
-        """Initialize the register map before reading registers. This can be used to reset any calculated values or error flags."""
+    def init(self) -> None:
+        """Initialize the register map before reading registers."""
         self.set_error(False)
-        for entry in self._sorted:
-            entry.register_value = None
-            entry.last_read_successful = False
+
+        for state in self._entry_states.values():
+            state.last_read_successful = False
 
     #
     # Iterators
     #
     @property
     def entries_register_read(self) -> Iterator[RegisterMapEntry]:
-        """Return all register map entries that have a post_process_method."""
+        """Return all register map entries that are read directly from registers."""
         for entry in self:
             if entry.source_is_register_read:
                 yield entry
@@ -378,16 +477,11 @@ class RegisterMap(Generic[T]):
             if entry.post_process_method is not None:
                 yield entry
 
-    @property
-    def entries_sensor_only(self) -> Iterator[RegisterMapEntry]:
-        """Return all register map entries that are sensor only."""
-        for entry in self._sorted:
-            if not entry.source_is_register_read:
-                yield entry
-
     def entries_register_read_in_range(self, start: RegisterMapEntry, end: RegisterMapEntry | None = None) -> Iterator[RegisterMapEntry]:
         """Yield registers from start to end (inclusive). If end is None, yield only start."""
-        end = end or start  # if end is None, just use start
+
+        if end is None:  # if end is None, just use start
+            end = start
 
         for entry in self.entries_register_read:
             if entry.address < start.address:
