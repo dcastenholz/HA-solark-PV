@@ -1,7 +1,23 @@
+"""Read inverter data through Modbus and return a combined register map dictionary.
+
+The hub reads static inverter data once and retains it in the register map.
+Real-time inverter data is refreshed on every update.
+
+The hub maintains the last successful complete dataset and its timestamp.
+If any register read fails, the last successful dataset is returned if it is
+not older than the configured maximum stale-data age. Otherwise, an error
+message is returned.
+
+A single error flag is used for the entire update: if any register read fails,
+subsequent reads and post-processing are skipped, and the update is treated
+as unsuccessful.
+"""
+
 import logging
 import threading
+from collections.abc import Iterator
 from datetime import datetime, timedelta
-from typing import Iterator
+from typing import Any
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
@@ -9,28 +25,11 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from .config import ConnectionType, SolArkConfig
 from .const import DEFAULT_MAX_STALE_DATA_AGE, MODBUS_EXCEPTIONS
 from .pymodbus_wrapper import ModbusClientWrapper, ModbusResponse
-from .register_map import (
-    DataType,
-    NumericValue,
-    RegisterMapEntry,
-    RegisterValue,
-)
+from .register_map import DataType, NumericValue, RegisterMapEntry, RegisterValue
 from .solark_binary_payload_decoder import ModbusDecodeError, SolArkBinaryPayloadDecoder
 from .solark_register_map import SolArkRegisterMap
 
 _LOGGER = logging.getLogger(__name__)
-
-""" Update the register map with the latest values read from the inverter and return a combined dictionary of all data.
-
-Class is responsible for reading the data from the inverter and returning it as a dictionary.
-The class maintains the last successful reading and timestamp, and if a read fails,
-it will return the last known values if they are not too old, otherwise it will return an error message.
-
-Philosopy here is  to perform a series of modbus reads, setting a single error flag for the whole dataset
-on the failure of any read.
-read, check for a successful read of all data, and return the last complete data.
-If the read was not successful, then return the last known values if they are not too old, otherwise return an error message.
-"""
 
 
 class SolArkModbusHub(DataUpdateCoordinator[dict]):
@@ -56,6 +55,8 @@ class SolArkModbusHub(DataUpdateCoordinator[dict]):
             self._client = ModbusClientWrapper(host=config.host, port=config.port)
         elif config.connection_type == ConnectionType.SERIAL:
             self._client = ModbusClientWrapper(serial_port=config.serial_port, baudrate=9600)
+        else:
+            raise ValueError(f"Unsupported connection type: {config.connection_type}")
 
         self.device_id = config.device_id
 
@@ -73,7 +74,7 @@ class SolArkModbusHub(DataUpdateCoordinator[dict]):
         if not self._listeners:
             self.close()
 
-    async def async_stop(self, *_):
+    async def async_stop(self, *_: Any) -> None:
         """Ensure the client is closed on HA shutdown."""
         if self._client:
             await self.hass.async_add_executor_job(self.close)
@@ -108,33 +109,35 @@ class SolArkModbusHub(DataUpdateCoordinator[dict]):
         # Return combined data safely
         return {**data}
 
-    def _read_modbus_inverter_data(self):
+    def _read_modbus_inverter_data(self) -> None:
         """Read the static inverter data from the inverter and store the results in the register map."""
 
-        self._process_register_range(self.register_map.SN)
+        self._process_register_range(SolArkRegisterMap.SN)
 
         if self.register_map.is_error():
             _LOGGER.error("Reading inverter data failed!")
+        else:
+            self.has_inverter_data = True
 
-    def _read_modbus_realtime_data(self):
+    def _read_modbus_realtime_data(self) -> None:
         """Read the real-time data from the inverter and store the results in the register map."""
-        self._process_register_range(self.register_map.DAILYINV_E, self.register_map.GRIDFREQ)  # R60 - R79
-        self._process_register_range(self.register_map.DAILYLOAD_E, self.register_map.ACHSTempC)  # R84 - R91
+        self._process_register_range(SolArkRegisterMap.DAILYINV_E, SolArkRegisterMap.GRIDFREQ)  # R60 - R79
+        self._process_register_range(SolArkRegisterMap.DAILYLOAD_E, SolArkRegisterMap.ACHSTempC)  # R84 - R91
 
         # self._process_register_range(self.register_map.TOTALINV_E, self.register_map.PV3_C)  # R96 - R114
 
-        self._process_register_range(self.register_map.TOTALINV_E, self.register_map.DAILYPV_E)  # R96 - R108
-        self._process_register_range(self.register_map.PV1_V, self.register_map.PV3_C)  # R109 - R114
+        self._process_register_range(SolArkRegisterMap.TOTALINV_E, SolArkRegisterMap.DAILYPV_E)  # R96 - R108
+        self._process_register_range(SolArkRegisterMap.PV1_V, SolArkRegisterMap.PV3_C)  # R109 - R114
 
-        self._process_register_range(self.register_map.GRIDL1N_V, self.register_map.GRIDLMTL1_P)  # R150 - R170
-        self._process_register_range(self.register_map.GRIDLMTL2_P, self.register_map.PV3_P)  # R171 - R188
-        self._process_register_range(self.register_map.BATT_P, self.register_map.GEN_FREQ)  # R190 - R196
-        self._process_register_range(self.register_map.BATT_MEASURE_MODE_RAW)  # R213
-        self._process_register_range(self.register_map.BATT_CHARGE_CURRENT_LIMIT)  # R230
-        self._process_register_range(self.register_map.TOU_DAYS)  # R248
-        self._process_register_range(self.register_map.TOU1_TIME, self.register_map.TOU6_CHARGE_SELL)  # R250 - R279
+        self._process_register_range(SolArkRegisterMap.GRIDL1N_V, SolArkRegisterMap.GRIDLMTL1_P)  # R150 - R170
+        self._process_register_range(SolArkRegisterMap.GRIDLMTL2_P, SolArkRegisterMap.PV3_P)  # R171 - R188
+        self._process_register_range(SolArkRegisterMap.BATT_P, SolArkRegisterMap.GEN_FREQ)  # R190 - R196
+        self._process_register_range(SolArkRegisterMap.BATT_MEASURE_MODE_RAW)  # R213
+        self._process_register_range(SolArkRegisterMap.BATT_CHARGE_CURRENT_LIMIT)  # R230
+        self._process_register_range(SolArkRegisterMap.RAW_TOU_ENABLED)  # R248
+        self._process_register_range(SolArkRegisterMap.TOU1_TIME, SolArkRegisterMap.TOU6_CHARGE_SELL)  # R250 - R279
 
-    def _post_process_register_map_entries(self):
+    def _post_process_register_map_entries(self) -> None:
         """Post-process the register map entries after reading the raw values from the inverter."""
         for entry in self.register_map.entries_post_process:
             entry.post_process(self.register_map)
@@ -146,7 +149,8 @@ class SolArkModbusHub(DataUpdateCoordinator[dict]):
         otherwise return an error message.
 
         Changed the logic to return the last known values in the case of a complete read failure,
-        as long as they are not too stale, rather than returning no data at all."""
+        as long as they are not too stale, rather than returning no data at all.
+        """
 
         data: dict[str, RegisterValue] = self.register_map.as_dict()
 
@@ -182,7 +186,7 @@ class SolArkModbusHub(DataUpdateCoordinator[dict]):
 
         return data
 
-    def _process_register_range(self, start_register: RegisterMapEntry, end_register: RegisterMapEntry | None = None):
+    def _process_register_range(self, start_register: RegisterMapEntry, end_register: RegisterMapEntry | None = None) -> None:
         """Read the holding registers and decode the vlues for a range of RegisterMapEntry objects."""
 
         if end_register is None:
@@ -211,7 +215,7 @@ class SolArkModbusHub(DataUpdateCoordinator[dict]):
         entries = self.register_map.entries_register_read_in_range(start_register, end_register)
         self._decode_register_map_entries(decoder, entries)
 
-    def _decode_register_map_entries(self, decoder: SolArkBinaryPayloadDecoder, entries: Iterator[RegisterMapEntry]):
+    def _decode_register_map_entries(self, decoder: SolArkBinaryPayloadDecoder, entries: Iterator[RegisterMapEntry]) -> None:
         """Decode the Modbus response registers and update the register map entries with the decoded values."""
         next_address: int | None = None
 
@@ -221,20 +225,19 @@ class SolArkModbusHub(DataUpdateCoordinator[dict]):
                 gap = entry.address - next_address
                 decoder.skip_registers(gap)
 
-            entry.register_value = self._decode_register_map_entry(decoder, entry)
+            self.register_map.set_register_value(entry, self._decode_register_map_entry(decoder, entry))
 
-            if entry.register_value is None:
+            if self.register_map.get_register_value(entry) is None:
                 _LOGGER.error("Failed to decode register %s with data type %s", entry.address, entry.data_type)
                 self.register_map.set_error()
                 return
+
+            self.register_map.set_last_read_successful(entry, True)
 
             next_address = entry.address + entry.register_length
 
     def _decode_register_map_entry(self, decoder: SolArkBinaryPayloadDecoder, entry: RegisterMapEntry) -> RegisterValue:
         """Decode a single register map entry using the specified decoder."""
-
-        if entry.key == "dailypv_e":
-            _LOGGER.debug("Starting decod of register %s", entry.key)
 
         if entry.data_type == DataType.STRING:
             register_value: RegisterValue = decoder.decode_string(entry.register_length * 2).decode("ascii")
@@ -255,9 +258,6 @@ class SolArkModbusHub(DataUpdateCoordinator[dict]):
             else:
                 raise ModbusDecodeError(f"Failed to decode register {entry.address} having data type {entry.data_type})")
 
-            if entry.key == "dailypv_e":
-                _LOGGER.debug("Decoded raw value %d for register %s", numeric_value, entry.key)
-
             # Apply offset
             numeric_value -= entry.offset
 
@@ -270,7 +270,7 @@ class SolArkModbusHub(DataUpdateCoordinator[dict]):
         return register_value
 
     def _read_holding_registers(self, address: int, count: int) -> ModbusResponse:
-        """Reads a block of holding registers from the inverter via Modbus
+        """Reads a block of holding registers from the inverter via Modbus.
 
         Catch and handle common exceptions by returning error.
         Should not return NONE, and bubbles up ONLY unexpected exceptions.
@@ -287,17 +287,16 @@ class SolArkModbusHub(DataUpdateCoordinator[dict]):
             _LOGGER.warning("Reading holding registers Modbus error: %s", err)
 
         return result
+
     async def async_write_register(self, address: int, value: int) -> bool:
         """Write to a single register on the inverter."""
         _LOGGER.debug("Writing to register %d: %d", address, value)
         try:
-            result = await self._client.async_write_register(
-                address=address, value=value, device_id=self.device_id
-            )
+            result = await self._client.async_write_register(address=address, value=value, device_id=self.device_id)
             if result.is_error:
                 _LOGGER.error("Failed to write to register %d: %s", address, result.error)
                 return False
-            
+
             # Immediately request a refresh to update the UI with the new value
             await self.async_request_refresh()
             return True
