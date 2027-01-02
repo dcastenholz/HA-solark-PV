@@ -3,6 +3,7 @@
 import logging
 
 from ..data import SolArkData
+from ..map.map import Map
 from ..map.register_map import RegisterMap
 from ..map.sensor_map import SensorMap
 
@@ -16,7 +17,7 @@ class CoordinatorMapProcessor:
 
     sensor_maps: list[SensorMap]
 
-    metrics_maps: list[SensorMap]
+    metrics_maps: list[Map]
 
     def __init__(self, runtime_data: SolArkData):
         """Initialize the processor with maps from runtime data."""
@@ -36,11 +37,11 @@ class CoordinatorMapProcessor:
                 for entry in register_map:
                     entry.process_sensor_value(register_map.runtime_data)
 
-                _LOGGER.debug("Post-processing completed: register entries=%d", len(register_map.data))
+                _LOGGER.debug("Post-processing completed: register entries=%d", register_map.length)
 
-        except Exception as e:
+        except Exception:
             pipeline_ok = False
-            _LOGGER.exception("Unexpected error post-processing register map: %s", e)
+            _LOGGER.exception("Unexpected error post-processing register map.")
 
         # Post-process the calculated sensor map entries after processing the register map, as they may depend on values from the register map.
         if pipeline_ok:
@@ -49,14 +50,11 @@ class CoordinatorMapProcessor:
                     for entry in sensor_map:
                         entry.process_sensor_value(sensor_map.runtime_data)
 
-                _LOGGER.debug(
-                    "Post-processing completed: calculated sensor entries=%d",
-                    len(sensor_map.data),
-                )
+                    _LOGGER.debug("Post-processing completed: calculated sensor entries=%d", sensor_map.length)
 
-            except Exception as e:
+            except Exception:
                 pipeline_ok = False
-                _LOGGER.exception("Unexpected error post-processing calculated sensor map: %s", e)
+                _LOGGER.exception("Unexpected error post-processing calculated sensor map.")
 
         return pipeline_ok
 
@@ -70,7 +68,7 @@ class CoordinatorMapProcessor:
             for map in self.metrics_maps:
                 for entry in map:
                     entry.process_sensor_value(map.runtime_data)
-        except Exception as e:
+        except Exception:
             pipeline_ok = False
-            _LOGGER.exception("Unexpected error post processing metrics map data: %s", e)
+            _LOGGER.exception("Unexpected error post processing metrics map data.")
         return pipeline_ok

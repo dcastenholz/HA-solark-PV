@@ -3,7 +3,14 @@
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Self
 
-from ...map.entry.register_map_entry import RegisterMapEntry
+from ...data import SolArkData
+from ...map.entry.register_entry import (
+    TimeOfUse_ChargeSellEntry,
+    TimeOfUse_PowerEntry,
+    TimeOfUse_SOC,
+    TimeOfUse_TimeEntry,
+    TimeOfUse_VoltageEntry,
+)
 from ...map.entry.register_values import RegisterValues
 from ...maps.solark_register_map import SolArkRegisterMap
 from ..helpers.battery_settings import BatterySettings
@@ -17,15 +24,25 @@ if TYPE_CHECKING:
     from .time_of_use import TimeOfUse
 
 
-@dataclass(frozen=True, slots=True)
 class TimeOfUse_PeriodRegisterEntries:
     """Register entries for a single Time of Use period."""
 
-    time: RegisterMapEntry[Any]
-    power: RegisterMapEntry[Any]
-    voltage: RegisterMapEntry[Any]
-    soc: RegisterMapEntry[Any]
-    charge_sell: RegisterMapEntry[Any]
+    __slots__ = ("charge_sell", "power", "soc", "time", "voltage")
+
+    def __init__(
+        self,
+        time: TimeOfUse_TimeEntry,
+        power: TimeOfUse_PowerEntry,
+        voltage: TimeOfUse_VoltageEntry,
+        soc: TimeOfUse_SOC,
+        charge_sell: TimeOfUse_ChargeSellEntry,
+    ) -> None:
+        """Initialize register entries for a period."""
+        self.time = time
+        self.power = power
+        self.voltage = voltage
+        self.soc = soc
+        self.charge_sell = charge_sell
 
 
 class TimeOfUse_RegisterEntries:
@@ -111,14 +128,6 @@ class TimeOfUse_Period:
         compare=False,
     )
 
-    @property
-    def battery_settings(self) -> BatterySettings:
-        """Return the battery settings from the parent schedule."""
-        if self.parent is None:
-            raise RuntimeError("Time of Use period has no parent schedule.")
-
-        return self.parent.battery_settings
-
     def __post_init__(self) -> None:
         """Validate period settings and establish parent references."""
 
@@ -162,6 +171,14 @@ class TimeOfUse_Period:
                 raise TypeError("'parent' must be a TimeOfUse instance.")
 
         self.power.parent = self
+
+    @property
+    def battery_settings(self) -> BatterySettings:
+        """Return the battery settings from the parent schedule."""
+        if self.parent is None:
+            raise RuntimeError("Time of Use period has no parent schedule.")
+
+        return self.parent.battery_settings
 
     def _register_values(self) -> tuple[int, int, float, int, int]:
         """Return the period values in register order."""
@@ -215,36 +232,29 @@ class TimeOfUse_Period:
         )
 
     @classmethod
-    def from_register_map(
-        cls,
-        period: int,
-    ) -> Self:
+    def from_register_map(cls, runtime_data: SolArkData, period: int) -> Self:
         """Construct a period from its current register values."""
         entries = _REGISTER_ENTRIES[period]
 
         return cls(
             period=period,
-            time=TimeOfUse_Time.deserialize(require_int(f"TIMEOFUSE_{period}_TIME", entries.time.sensor_value)),
-            power=TimeOfUse_Power.deserialize(require_int(f"TIMEOFUSE_{period}_POWER", entries.power.sensor_value)),
-            voltage=TimeOfUse_Voltage.deserialize(require_float(f"TIMEOFUSE_{period}_VOLTAGE", entries.voltage.sensor_value)),
-            soc=require_int(
-                f"TIMEOFUSE_{period}_SOC",
-                entries.soc.sensor_value,
+            time=TimeOfUse_Time.deserialize(require_int(f"TIMEOFUSE_{period}_TIME", runtime_data.get_map_value(entries.time))),
+            power=TimeOfUse_Power.deserialize(require_int(f"TIMEOFUSE_{period}_POWER", runtime_data.get_map_value(entries.power))),
+            voltage=TimeOfUse_Voltage.deserialize(
+                require_float(f"TIMEOFUSE_{period}_VOLTAGE", runtime_data.get_map_value(entries.voltage))
             ),
-            charge_sell=require_int(
-                f"TIMEOFUSE_{period}_CHARGE_SELL",
-                entries.charge_sell.sensor_value,
-            ),
+            soc=require_int(f"TIMEOFUSE_{period}_SOC", runtime_data.get_map_value(entries.soc)),
+            charge_sell=require_int(f"TIMEOFUSE_{period}_CHARGE_SELL", runtime_data.get_map_value(entries.charge_sell)),
         )
 
-    def get_writable_register_values(self) -> list[RegisterValues[Any]]:
+    def get_writable_register_values(self, runtime_data: SolArkData) -> list[RegisterValues[Any]]:
         """Return encoded register values for all period entries."""
         entries = _REGISTER_ENTRIES[self.period]
 
         return [
-            entries.time.get_register_values(self.time.serialize()),
-            entries.power.get_register_values(self.power.serialize()),
-            entries.voltage.get_register_values(self.voltage.serialize()),
-            entries.soc.get_register_values(self.soc),
-            entries.charge_sell.get_register_values(self.charge_sell),
+            entries.time.get_writable_register_values(self.time.serialize(), runtime_data),
+            entries.power.get_writable_register_values(self.power.serialize(), runtime_data),
+            entries.voltage.get_writable_register_values(self.voltage.serialize(), runtime_data),
+            entries.soc.get_writable_register_values(self.soc, runtime_data),
+            entries.charge_sell.get_writable_register_values(self.charge_sell, runtime_data),
         ]

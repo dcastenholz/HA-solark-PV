@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING, TypeVar
+from typing import TYPE_CHECKING, TypeVar, cast
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_NAME
@@ -17,7 +17,13 @@ from .coordinator.coordinator_data import CoordinatorData
 from .coordinator.coordinator_metrics import CoordinatorMetrics
 from .coordinator.coordinator_metrics_storage import MetricsStorage
 from .helpers.entity_registry_helper import EntityRegistryHelper
+from .map.entry.map_entry import MapEntry
+from .map.entry.map_entry_data_type import SensorValueType
+from .map.entry.register_map_entry import RegisterMapEntry
 from .map.map import Map
+from .map.metrics_map_values import MetricsMapValues
+from .map.register_map_values import RegisterMapValues
+from .map.sensor_map_values import SensorMapValues
 from .maps.solark_metrics_map import SolArkMetricsMap
 from .maps.solark_register_map import SolArkRegisterMap
 from .maps.solark_sensor_map import SolArkSensorMap
@@ -50,6 +56,10 @@ class SolArkData:
     calculated_sensor_map: SolArkSensorMap
     metrics_map: SolArkMetricsMap
 
+    register_values: RegisterMapValues
+    calculated_sensor_values: SensorMapValues
+    metrics_values: MetricsMapValues
+
     entry_maps: list[Map]
 
     entity_registry_helper: EntityRegistryHelper
@@ -64,8 +74,6 @@ class SolArkData:
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         """Initialize runtime data for a config entry."""
-        # from .maps.solark_sensor_map import SolArkSensorMap  # pylint: disable=import-outside-toplevel
-
         self.hass = hass
         self.config_entry = entry
         self.config_entry.runtime_data = self
@@ -77,10 +85,17 @@ class SolArkData:
 
         self.entity_registry_helper = EntityRegistryHelper(self)
 
-        # TODO - the 3 map references can probably me eliminated as most code that references them is referencing a constant value.
-        self.register_map = SolArkRegisterMap(self)
-        self.calculated_sensor_map = SolArkSensorMap(self)
-        self.metrics_map = SolArkMetricsMap(self)
+        self.register_values = RegisterMapValues()
+        self.calculated_sensor_values = SensorMapValues()
+        self.metrics_values = MetricsMapValues()
+
+        # TODO - pass in the self reference and get the values map reference in the class init from the self ref.
+        self.register_map = SolArkRegisterMap(self, self.register_values)
+        self.calculated_sensor_map = SolArkSensorMap(
+            self,
+            self.calculated_sensor_values,
+        )
+        self.metrics_map = SolArkMetricsMap(self, self.metrics_values)
 
         self.entry_maps = [
             self.register_map,
@@ -93,7 +108,10 @@ class SolArkData:
         self.modbus_client = SolArkModbusClient(
             self.modbus_config,
             self.register_map,
-            entry.options.get(CONF_OPTION_MAX_REGISTERS_PER_READ, MODBUS_MAX_READ_REGISTER_COUNT),
+            entry.options.get(
+                CONF_OPTION_MAX_REGISTERS_PER_READ,
+                MODBUS_MAX_READ_REGISTER_COUNT,
+            ),
             entry.options.get(CONF_OPTION_ENABLE_REGISTER_WRITES, False),
         )
 
@@ -133,6 +151,51 @@ class SolArkData:
         """Set the data update coordinator."""
         self._coordinator = value
 
+    def get_register_value[T: SensorValueType](
+        self,
+        entry: RegisterMapEntry[T],
+    ) -> T | None:
+        """Return the value stored for a register entry."""
+        return self.register_values.get(entry)
+
+    def set_register_value[T: SensorValueType](
+        self,
+        entry: RegisterMapEntry[T],
+        value: T,
+    ) -> None:
+        """Store the value for a register entry."""
+        self.register_values.set(entry, value)
+
+    def get_map_value[
+        TEntityDescription: EntityDescription,
+        TValue: SensorValueType,
+    ](
+        self,
+        entry: MapEntry[TEntityDescription, TValue],
+    ) -> TValue | None:
+        """Return a value from the appropriate map's value storage."""
+        for entry_map in self.entry_maps:
+            if type(entry_map) is entry.owner:
+                return cast(TValue | None, entry_map.values.get(entry))
+
+        raise ValueError(f"No map found for entry: {entry}")
+
+    def set_map_value[
+        TEntityDescription: EntityDescription,
+        TValue: SensorValueType,
+    ](
+        self,
+        entry: MapEntry[TEntityDescription, TValue],
+        value: TValue | None,
+    ) -> None:
+        """Store a value in the appropriate map's value storage."""
+        for entry_map in self.entry_maps:
+            if type(entry_map) is entry.owner:
+                entry_map.values.set(entry, value)
+                return
+
+        raise ValueError(f"No map found for entry: {entry}")
+
     # ----------------------------------
     # entity helpers
     # ----------------------------------
@@ -144,7 +207,7 @@ class SolArkData:
         return result
 
     # ----------------------------------
-    # metrics persistence (FIXED)
+    # metrics persistence
     # ----------------------------------
     async def load_metrics(self) -> None:
         """Load metrics into runtime object."""

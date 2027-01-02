@@ -7,6 +7,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 
 from ...const import DOMAIN
+from ...data import SolArkData
 from ..time_of_use.time_of_use import TimeOfUse
 
 _STORAGE_VERSION = 1
@@ -100,7 +101,7 @@ class TimeOfUseStorage:
 
             await self._store.async_save({"configurations": configurations})
 
-    async def async_load(self, name: str) -> TimeOfUse:
+    async def async_load(self, runtime_data: SolArkData, name: str) -> TimeOfUse:
         """Load a named Time of Use configuration."""
         configurations = await self._load_configurations()
         configuration = configurations.get(name)
@@ -110,4 +111,4 @@ class TimeOfUseStorage:
 
         _, time_of_use_data = self._require_configuration(configuration)
 
-        return TimeOfUse.deserialize(time_of_use_data)
+        return TimeOfUse.deserialize(runtime_data, time_of_use_data)

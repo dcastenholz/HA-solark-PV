@@ -9,6 +9,7 @@ from homeassistant.const import EntityCategory
 
 from ..._entity_description.binary_sensor_entity_description import SolArkBinarySensorEntityDescription
 from ...coordinator.coordinator_metrics import CoordinatorMetrics
+from ...maps.solark_register_map import SolArkRegisterMap
 from .binary_sensor_class import BinarySensorClass
 from .map_entry import MapEntry, MapEntry_OptionalArgs
 
@@ -68,7 +69,13 @@ class TimeOfUse_EnabledEntry(BinarySensorMapEntry):
 
     def calc_sensor_value(self, runtime_data: SolArkData) -> None:
         """Calculate the enabled state from the selected register bit."""
-        self._sensor_value = runtime_data.register_map.TIMEOFUSE_ENABLED_RAW.get_bit(self.enabled_index)
+        raw_entry = SolArkRegisterMap.TIMEOFUSE_ENABLED_RAW
+        value = raw_entry.get_bit(self.enabled_index, runtime_data)
+
+        if value is None:
+            raise ValueError("Time-of-use enabled raw register value is unavailable")
+
+        runtime_data.set_map_value(self, value)
 
 
 class MetricsSuccessFailureEntry(BinarySensorMapEntry):
@@ -102,7 +109,7 @@ class MetricsSuccessFailureEntry(BinarySensorMapEntry):
 
     def calc_sensor_value(self: Self, runtime_data: SolArkData) -> None:
         """Calculate the sensor value from coordinator metrics."""
-        self._sensor_value = self.metric(runtime_data.coordinator_metrics)
+        runtime_data.set_map_value(self, self.metric(runtime_data.coordinator_metrics))
 
 
 # ----------------------------

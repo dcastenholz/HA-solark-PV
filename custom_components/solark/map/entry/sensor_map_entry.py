@@ -59,7 +59,7 @@ class MetricsEntry(SensorMapEntry):
 
     def calc_sensor_value(self: Self, runtime_data: SolArkData) -> None:
         """Calculate the sensor value from coordinator metrics."""
-        self._sensor_value = self.metric(runtime_data.coordinator_metrics)
+        runtime_data.set_map_value(self, self.metric(runtime_data.coordinator_metrics))
 
 
 # ----------------------------
@@ -139,8 +139,10 @@ class GeneratorRelayEntry(SensorMapEntry[int]):
     def calc_sensor_value(self, runtime_data: SolArkData) -> None:
         """Calculate generator relay state from the raw register value."""
         # TODO - Should this be low 2 bits?
-        _register_value_low_4_bits = runtime_data.register_map.GEN_RLY_RAW.sensor_value
-        self._sensor_value = (_register_value_low_4_bits & 0x0F) if _register_value_low_4_bits is not None else None  # mask low 4 bits
+        _register_value_low_4_bits = runtime_data.register_map.GEN_RLY_RAW
+        bits_value = (_register_value_low_4_bits & 0x0F) if _register_value_low_4_bits is not None else None  # mask low 4 bits
+
+        runtime_data.set_map_value(self, bits_value)
 
 
 # ----------------------------
@@ -157,9 +159,11 @@ class BatteryMeasurementModeEntry(SensorMapEntry[int]):
 
     def calc_sensor_value(self, runtime_data: SolArkData) -> None:
         """Calculate battery measurement mode from the raw register value."""
-        value = runtime_data.register_map.BATT_MEASURE_MODE_RAW.sensor_value
+        value = runtime_data.register_map.BATT_MEASURE_MODE_RAW
         # TODO - Should this be low 2 bits?
-        self._sensor_value = (value & 0x0F) if value is not None else None  # mask low 4 bits
+        value = (value & 0x0F) if value is not None else None  # mask low 4 bits
+
+        runtime_data.set_map_value(self, value)
 
     DEFAULTS = {
         "state_class": None,

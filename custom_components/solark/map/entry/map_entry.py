@@ -2,12 +2,13 @@
 
 from collections.abc import Callable
 import logging
-from typing import TYPE_CHECKING, Any, Protocol, Self, TypedDict, Unpack
+from typing import TYPE_CHECKING, Any, Protocol, Self, TypedDict, Unpack, cast, overload
 
 from homeassistant.const import EntityCategory
 from homeassistant.helpers.entity import EntityDescription
 
-from .map_entry_data_type import NumericValue, SensorValueType
+from ..map_values import MapValues
+from .map_entry_data_type import SensorValueType
 
 if TYPE_CHECKING:
     from ...data import SolArkData
@@ -28,7 +29,6 @@ class MapEntry_OptionalArgs(TypedDict, total=False):
     set_sensor_value: Callable[[Any, SolArkData], None]
 
 
-# TODO - Combine with base map_entry class.
 class EntityDescriptionFactory[TEntityDescription: EntityDescription](Protocol):
     """Protocol for entity description factories."""
 
@@ -43,6 +43,13 @@ class EntityDescriptionFactory[TEntityDescription: EntityDescription](Protocol):
     ) -> TEntityDescription:
         """Create an entity description from entry configuration."""
         ...
+
+
+class _MapInstance(Protocol):
+    """Protocol for map instances that own map values."""
+
+    @property
+    def values(self) -> object: ...
 
 
 class MapEntry[
@@ -62,11 +69,12 @@ class MapEntry[
 
     _merged_defaults: dict[str, Any]
     _entity_description: TEntityDescription
-    _sensor_value: TSensorValue | None = None
 
     key: str
     name: str
     opts: dict[str, Any]
+
+    owner: type
 
     set_sensor_value: Callable[[Self, SolArkData], None] | None
 
@@ -100,6 +108,49 @@ class MapEntry[
 
         cls._merged_defaults = merged
 
+    def __set_name__(self, owner: type, name: str) -> None:
+        """Record the map class that owns this entry."""
+        self.owner = owner
+
+    # -----------------------------
+    # Descriptor
+    # -----------------------------
+    @overload
+    def __get__(
+        self,
+        instance: None,
+        owner: type[Any] | None = None,
+    ) -> Self: ...
+
+    @overload
+    def __get__(
+        self,
+        instance: None,
+        owner: type[Any] | None = None,
+    ) -> Self: ...
+
+    @overload
+    def __get__(
+        self,
+        instance: _MapInstance,
+        owner: type[Any] | None = None,
+    ) -> TSensorValue | None: ...
+
+    def __get__(
+        self,
+        instance: _MapInstance | None,
+        owner: type[Any] | None = None,
+    ) -> Self | TSensorValue | None:
+        if instance is None:
+            return self
+
+        values = cast(MapValues[Any, Any], instance.values)
+        return cast(TSensorValue | None, values._get(self))
+
+    def __set__(self, instance: _MapInstance, value: TSensorValue) -> None:
+        values = cast(MapValues[Any, Any], instance.values)
+        values._set(self, value)
+
     # -----------------------------
     # Entity description
     # -----------------------------
@@ -123,23 +174,19 @@ class MapEntry[
         )
 
     # -----------------------------
-    # Sensor value
+    # Sensor value processing
     # -----------------------------
-    @property
-    def sensor_value(self) -> TSensorValue | None:
-        """Return the processed sensor value."""
-        return self._sensor_value
-
-    @sensor_value.setter
-    def sensor_value(self, value: TSensorValue) -> None:
-        """Set the processed sensor value."""
-        self._sensor_value = value
-
-    def calc_sensor_value(self, runtime_data: SolArkData) -> None:
+    def calc_sensor_value(
+        self,
+        runtime_data: SolArkData,
+    ) -> None:
         """Overridable method to calculate and store this entry's sensor value."""
         _ = runtime_data
 
-    def process_sensor_value(self, runtime_data: SolArkData) -> None:
+    def process_sensor_value(
+        self,
+        runtime_data: SolArkData,
+    ) -> None:
         """Process this entry's sensor value using a custom hook or default logic."""
         if self.set_sensor_value is not None:
             self.set_sensor_value(self, runtime_data)
@@ -177,50 +224,3 @@ class MapEntry[
     # -----------------------------
     def _validate(self) -> None:
         """Validation hook for subclasses."""
-        return
-
-    # -----------------------------
-    # Numeric helpers
-    # -----------------------------
-    def _get_numeric(self) -> NumericValue:
-        """Return the sensor value as a numeric value."""
-        if isinstance(self.sensor_value, (int, float)):
-            return self.sensor_value
-
-        raise TypeError(f"Non-numeric register_value for {self._entity_description.key}: {self.sensor_value}")
-
-    def __add__(self, other: MapEntry | NumericValue) -> NumericValue:
-        """Return the numeric sum of this entry and another value."""
-        left = self._get_numeric()
-
-        if isinstance(other, MapEntry):
-            return left + other._get_numeric()
-
-        if isinstance(other, (int, float)):
-            return left + other
-
-        return NotImplemented
-
-    def __radd__(self, other: NumericValue) -> NumericValue:
-        """Return the sum when this entry is the right-hand operand."""
-        if isinstance(other, (int, float)):
-            return other + self._get_numeric()
-
-        return NotImplemented
-
-    def __int__(self) -> int:
-        """Return this entry's numeric value as an integer."""
-        return int(self._get_numeric())
-
-    def __float__(self) -> float:
-        """Return this entry's numeric value as a float."""
-        return float(self._get_numeric())
-
-    def split_bytes_uint16(self) -> tuple[int, int]:
-        """Split a UINT16 into two 8-bit integers (high byte, low byte)."""
-        value = int(self)
-
-        if not 0 <= value <= 0xFFFF:
-            raise ValueError("Value must be in range 0..65535 (UINT16)")
-
-        return (value >> 8) & 0xFF, value & 0xFF

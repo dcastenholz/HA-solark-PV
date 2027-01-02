@@ -107,28 +107,16 @@ class RegisterBitFieldEntry(RegisterIntEntry):
         """Return the number of bits in the configured register value."""
         return self.register_length * 16
 
-    def get_bit(self, bit_index: int) -> bool | None:
+    def get_bit(self, bit_index: int, runtime_data: SolArkData) -> bool | None:
         """Return whether the requested zero-based bit is set."""
         if not 0 <= bit_index < self.bit_width:
             raise IndexError(f"Bit index {bit_index} outside valid range 0..{self.bit_width - 1}")
 
-        value = self.sensor_value
-        if value is None:
-            return None
+        value = runtime_data.register_values.require(self)
 
         # Mask signed values to the register width before extracting a bit.
         unsigned_value = value & ((1 << self.bit_width) - 1)
         return bool((unsigned_value >> bit_index) & 1)
-
-    @property
-    def bits(self) -> tuple[bool, ...] | None:
-        """Return all bits in least-significant-first order, or None if unread."""
-        value = self.sensor_value
-        if value is None:
-            return None
-
-        unsigned_value = value & ((1 << self.bit_width) - 1)
-        return tuple(bool((unsigned_value >> bit_index) & 1) for bit_index in range(self.bit_width))
 
 
 class RegisterFloatEntry(RegisterNumericEntry[float]):
@@ -160,15 +148,26 @@ class RegisterFloatEntry(RegisterNumericEntry[float]):
         self.offset = self.opts["offset"]
         self.scale = self.opts["scale"]
 
-    @property
-    def sensor_value(self) -> float | None:
-        """Return the scaled and offset sensor value."""
-        return self._sensor_value
+    def calc_sensor_value(self: Self, runtime_data: SolArkData) -> None:
+        """Return the integer value of the first 2 bits of the register value."""
+        register_value: float | None = runtime_data.register_values.require(self)
 
-    @sensor_value.setter
-    def sensor_value(self: Self, value: float) -> None:
-        """Set the scaled and offset sensor value from a raw register value."""
-        self._sensor_value = (value - self.offset) * self.scale
+        value: float | None = None
+
+        if register_value is not None:
+            value = (register_value - self.offset) * self.scale
+
+        runtime_data.set_map_value(self, value)
+
+    # @property
+    # def sensor_value(self) -> float | None:
+    #     """Return the scaled and offset sensor value."""
+    #     return self._sensor_value
+
+    # @sensor_value.setter
+    # def sensor_value(self: Self, value: float) -> None:
+    #     """Set the scaled and offset sensor value from a raw register value."""
+    #     self._sensor_value = (value - self.offset) * self.scale
 
 
 # ----------------------------
@@ -244,7 +243,7 @@ class SerialNumberEntry(StringEntry):
         # just prior to it running.  _post_process is a sledgehammer
         from ...helpers.device_registry_helper import DeviceRegistryHelper
 
-        DeviceRegistryHelper.handle_serial_number_change(runtime_data, str(self.sensor_value))
+        DeviceRegistryHelper.handle_serial_number_change(runtime_data, str(runtime_data.register_values.get(self)))
 
 
 # ----------------------------
@@ -493,15 +492,13 @@ class TimeOfUse_EnabledEntry(RegisterBitFieldEntry):
         "writable": True,
     }
 
-    def encode_and_validate_sensor_value_to_register_values(self, value: int) -> list[int]:
+    def encode_and_validate_sensor_value_to_register_values(self, value, runtime_data) -> list[int]:
         """Encode a sensor value as one or more Modbus register values."""
-        current_value = self.require_sensor_value()
-
         if not 0 <= value <= 0xFF:
-            # TODO - Better error message!
             raise ValueError("Time of Use enablement must fit within 8 bits.")
 
         register_mask = (1 << self.bit_width) - 1
+        current_value = self.require_sensor_value(runtime_data)
         preserved_bits = current_value & register_mask & ~0xFF
 
         return [preserved_bits | value]
@@ -521,7 +518,7 @@ class TimeOfUse_TimeEntry(TimeOfUsePeriodMixin, RegisterIntEntry):
         "sensor_class": SensorClass.TIME_OF_USE_TIME,
     }
 
-    def encode_and_validate_sensor_value_to_register_values(self, value: int) -> list[int]:
+    def encode_and_validate_sensor_value_to_register_values(self, value, runtime_data) -> list[int]:
         """Encode a sensor value as one or more Modbus register values."""
 
         """Validate encoded register values before writing."""
@@ -545,7 +542,7 @@ class TimeOfUse_PowerEntry(TimeOfUsePeriodMixin, PowerEntry):
 
     charge_sell: int
 
-    def encode_and_validate_sensor_value_to_register_values(self, value: int) -> list[int]:
+    def encode_and_validate_sensor_value_to_register_values(self, value, runtime_data) -> list[int]:
         """Encode a sensor value as one or more Modbus register values."""
 
         """Validate encoded register values before writing."""
@@ -555,7 +552,7 @@ class TimeOfUse_PowerEntry(TimeOfUsePeriodMixin, PowerEntry):
         charging: bool = _REGISTER_ENTRIES[self.period].charge_sell == TimeOfUse_Charge_Sell.CHARGE_SELL_CHARGE
         selling: bool = _REGISTER_ENTRIES[self.period].charge_sell == TimeOfUse_Charge_Sell.CHARGE_SELL_SELL
 
-        battery_settings = BatterySettings.from_register_map()
+        battery_settings = BatterySettings.from_register_map(runtime_data)
 
         if charging and not (0 <= value <= battery_settings.max_charge_power):
             raise ValueError(f"Period {self.period} charging Power must be between 0 and {battery_settings.max_charge_power} watts.")
@@ -575,7 +572,7 @@ class TimeOfUse_VoltageEntry(TimeOfUsePeriodMixin, BatteryVoltageEntry):
     _entry_key_suffix = "voltage"
     _entry_name_suffix = "Voltage"
 
-    def encode_and_validate_sensor_value_to_register_values(self, value: float) -> list[int]:
+    def encode_and_validate_sensor_value_to_register_values(self, value, runtime_data) -> list[int]:
         """Encode a sensor value as one or more Modbus register values."""
 
         if not math.isfinite(value):
@@ -588,7 +585,7 @@ class TimeOfUse_VoltageEntry(TimeOfUsePeriodMixin, BatteryVoltageEntry):
 
         """Validate encoded register values before writing."""
 
-        battery_settings = BatterySettings.from_register_map()
+        battery_settings = BatterySettings.from_register_map(runtime_data)
 
         min_value: float = max(battery_settings.battery_low_voltage, battery_settings.min_operating_voltage)
         max_value: float = battery_settings.max_operating_voltage
@@ -611,12 +608,12 @@ class TimeOfUse_SOC(TimeOfUsePeriodMixin, SOCEntry):
     _entry_key_suffix = "soc"
     _entry_name_suffix = "SOC"
 
-    def encode_and_validate_sensor_value_to_register_values(self, value: int) -> list[int]:
+    def encode_and_validate_sensor_value_to_register_values(self, value, runtime_data) -> list[int]:
         """Encode a sensor value as one or more Modbus register values."""
 
         """Validate encoded register values before writing."""
 
-        battery_settings = BatterySettings.from_register_map()
+        battery_settings = BatterySettings.from_register_map(runtime_data)
 
         # TODO - If off grid or power out, the battery can go down to shutdown. Should we change this?
         min_value: int = battery_settings.battery_low_soc
@@ -651,19 +648,28 @@ class TimeOfUse_ChargeSellEntry(TimeOfUsePeriodMixin, RegisterBitFieldEntry):
         "sensor_class": SensorClass.TIME_OF_USE_CHARGE_SELL,
     }
 
-    @property
-    def data_value(self) -> int | None:
+    # @property
+    # def data_value(self) -> int | None:
+    #     """Return the integer value of the first 2 bits of the register value."""
+    #     bit0 = self.get_bit(0)
+    #     bit1 = self.get_bit(1)
+    #     return None if bit0 is None or bit1 is None else int(bit0) | (int(bit1) << 1)
+
+    def calc_sensor_value(self: Self, runtime_data: SolArkData) -> None:
         """Return the integer value of the first 2 bits of the register value."""
-        bit0 = self.get_bit(0)
-        bit1 = self.get_bit(1)
-        return None if bit0 is None or bit1 is None else int(bit0) | (int(bit1) << 1)
+        bit0 = self.get_bit(0, runtime_data)
+        bit1 = self.get_bit(1, runtime_data)
+        # TODO - should we return 0 or None for any situation where the register is not read? Or is that even possible?
+        # value = None if bit0 is None or bit1 is None else int(bit0) | (int(bit1) << 1)
+        value = 0 if bit0 is None or bit1 is None else int(bit0) | (int(bit1) << 1)
 
-    def encode_and_validate_sensor_value_to_register_values(self, value: int) -> list[int]:
+        runtime_data.set_map_value(self, value)
+
+    def encode_and_validate_sensor_value_to_register_values(self, value, runtime_data) -> list[int]:
         """Encode a sensor value as one or more Modbus register values."""
-        current_value = self.require_sensor_value()
-
         register_mask = (1 << self.bit_width) - 1
 
+        current_value = self.require_sensor_value(runtime_data)
         encoded_value = (current_value & register_mask & ~0x03) | value
 
         """Validate the encoded Time of Use charge/sell register value."""

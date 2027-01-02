@@ -3,12 +3,14 @@
 from abc import ABC
 from collections.abc import Iterator
 
+from ..map.register_range import RegisterRangeEntry
 from .entry.register_map_entry import RegisterMapEntry
 from .map import Map
+from .register_map_values import RegisterMapValues
 
 
-class RegisterMap(Map[RegisterMapEntry], ABC):
-    """Register map may contain only entries that are, or are a subclass of, RegisterEntry."""
+class RegisterMap(Map[RegisterMapEntry, RegisterMapValues], ABC):
+    """Register map may contain only entries that are, or are a subclass of, RegisterMapEntry."""
 
     _entry_type = RegisterMapEntry
 
@@ -54,7 +56,9 @@ class RegisterMap(Map[RegisterMapEntry], ABC):
     #     """Return the register entry with this entity key, if present."""
     #     return next((entry for entry in self._entries if entry.key == key), None)
 
-    def entries_register_read_in_range(self, start: RegisterMapEntry, end: RegisterMapEntry | None = None) -> Iterator[RegisterMapEntry]:
+    def entries_register_read_in_range(
+        self, start: RegisterRangeEntry, end: RegisterRangeEntry | None = None
+    ) -> Iterator[RegisterMapEntry]:
         """Yield registers from start to end (inclusive). If end is None, yield only start."""
 
         end = end or start

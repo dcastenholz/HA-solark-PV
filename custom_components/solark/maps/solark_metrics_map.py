@@ -3,11 +3,14 @@
 from ..coordinator.coordinator_metrics import CoordinatorMetrics as CM
 from ..map.entry.binary_sensor_map_entry import MetricsSuccessFailureEntry
 from ..map.entry.sensor_map_entry import MetricsEntry
-from ..map.sensor_map import SensorMap
+from ..map.map import Map
+from ..map.metrics_map_values import MetricsMapValues
 
 
-class SolArkMetricsMap(SensorMap):
+class SolArkMetricsMap(Map[MetricsEntry, MetricsMapValues]):
     """Class that declares performance metric sensors."""
+
+    _entry_type = MetricsEntry
 
     # For backwards compatibility.
     # New underlying count property will not roll over under normal conditions.

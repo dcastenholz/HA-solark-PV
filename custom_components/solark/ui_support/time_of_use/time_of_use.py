@@ -4,10 +4,9 @@ from dataclasses import dataclass
 import logging
 from typing import Self, cast
 
-from custom_components.solark.map.entry.register_values import RegisterValues
-
 from ..._dev._dev_options import DEV_WRITING_TO_REGISTERS_ALLOWED
-from ...coordinator.coordinator import SolArkCoordinator
+from ...data import SolArkData
+from ...map.entry.register_values import RegisterValues
 from ...maps.solark_register_map import SolArkRegisterMap
 from ..helpers.battery_settings import BatterySettings
 from .time_of_use_enabled import TimeOfUse_Enabled
@@ -29,20 +28,20 @@ _LOGGER = logging.getLogger(__name__)
 class TimeOfUse:
     """Represent the complete Time of Use schedule."""
 
-    periods: TimeOfUsePeriods
+    runtime_data: SolArkData
     enabled: TimeOfUse_Enabled
-    battery_settings: BatterySettings
+    periods: TimeOfUsePeriods
 
     def __post_init__(self) -> None:
         """Validate the schedule and establish period parent references."""
-        if not isinstance(self.battery_settings, BatterySettings):
-            raise TypeError("'battery_settings' must be a BatterySettings instance.")
+        if not isinstance(self.runtime_data, SolArkData):
+            raise TypeError("'runtime_data' must be a SolArkData instance.")
 
         if not isinstance(self.enabled, TimeOfUse_Enabled):
             raise TypeError("'enabled' must be a TimeOfUse_Enabled instance.")
 
         if not isinstance(self.periods, tuple):
-            raise TypeError("'periods' must be a tuple.")
+            raise TypeError("'periods' must be a TimeOfUsePeriods instance.")
 
         if len(self.periods) != 6:
             raise ValueError("Time of Use must contain exactly six periods.")
@@ -63,6 +62,15 @@ class TimeOfUse:
             period.power.validate()
 
     @property
+    def battery_settings(self) -> BatterySettings:
+        """Always use the inverter's current battery specifications.
+
+        Never trust battery settings supplied by the client.
+        Return the battery settings from the values map.
+        """
+        return BatterySettings.from_register_map(self.runtime_data)
+
+    @property
     def enabled_days(self) -> tuple[str, ...]:
         """Return the names of the enabled weekdays."""
         return self.enabled.enabled_days
@@ -76,7 +84,7 @@ class TimeOfUse:
         }
 
     @classmethod
-    def deserialize(cls, message: dict[str, object]) -> Self:
+    def deserialize(cls, runtime_data: SolArkData, message: dict[str, object]) -> Self:
         """Deserialize and validate the complete Time of Use schedule."""
         expected_fields = {
             "enabled",
@@ -91,10 +99,6 @@ class TimeOfUse:
 
         if not isinstance(enabled_data, dict):
             raise TypeError("'enabled' must be an object.")
-
-        # Always use the inverter's current battery specifications.
-        # Never trust battery settings supplied by the client.
-        battery_settings = BatterySettings.from_register_map()
 
         periods_data = message["periods"]
 
@@ -113,29 +117,29 @@ class TimeOfUse:
         )
 
         return cls(
+            runtime_data=runtime_data,
             periods=periods,
             enabled=TimeOfUse_Enabled.deserialize(enabled_data),
-            battery_settings=battery_settings,
         )
 
     @classmethod
-    def from_register_map(cls) -> Self:
+    def from_register_map(cls, runtime_data: SolArkData) -> Self:
         """Construct the complete schedule from current register values."""
         periods = cast(
             TimeOfUsePeriods,
-            tuple(TimeOfUse_Period.from_register_map(period) for period in range(1, 7)),
+            tuple(TimeOfUse_Period.from_register_map(runtime_data, period) for period in range(1, 7)),
         )
 
         return cls(
+            runtime_data=runtime_data,
             periods=periods,
-            enabled=TimeOfUse_Enabled.from_register_map(),
-            battery_settings=BatterySettings.from_register_map(),
+            enabled=TimeOfUse_Enabled.from_register_map(runtime_data),
         )
 
-    async def write_to_registers(self, coordinator: SolArkCoordinator) -> bool:
+    async def write_to_registers(self, runtime_data: SolArkData) -> bool:
         """Write and verify the Time of Use schedule."""
 
-        return await self.Writer(self, coordinator).write_to_registers()
+        return await self.Writer(self, runtime_data).write_to_registers()
 
     class Writer:
         """Write and verify a requested Time of Use schedule."""
@@ -143,12 +147,12 @@ class TimeOfUse:
         def __init__(
             self,
             requested: TimeOfUse,
-            coordinator: SolArkCoordinator,
+            runtime_data: SolArkData,
         ) -> None:
             """Initialize the writer with requested and current values."""
             self.requested = requested
-            self.coordinator = coordinator
-            self.current = TimeOfUse.from_register_map()
+            self.runtime_data = runtime_data
+            self.current = TimeOfUse.from_register_map(self.runtime_data)
 
         @property
         def has_enabled_changes(self) -> bool:
@@ -189,20 +193,20 @@ class TimeOfUse:
             """Write the Time of Use enablement register."""
             entry = SolArkRegisterMap.TIMEOFUSE_ENABLED_RAW
 
-            current_value = entry.get_register_values(self.current.enabled.register_value)
-            new_value = entry.get_register_values(self.requested.enabled.register_value)
+            current_value = RegisterValues(entry, [self.runtime_data.register_values.require(entry)])
+            new_value = RegisterValues(entry, [self.requested.enabled.register_value(self.runtime_data)])
 
             return await self._write_registers([current_value], [new_value])
 
         async def _write_period_registers(self) -> bool:
             """Write all six Time of Use periods."""
             current_registers = sorted(
-                (register for period in self.current.periods for register in period.get_writable_register_values()),
+                (register for period in self.current.periods for register in period.get_writable_register_values(self.runtime_data)),
                 key=lambda register: register.entry.address,
             )
 
             new_registers = sorted(
-                (register for period in self.requested.periods for register in period.get_writable_register_values()),
+                (register for period in self.requested.periods for register in period.get_writable_register_values(self.runtime_data)),
                 key=lambda register: register.entry.address,
             )
 
@@ -246,7 +250,7 @@ class TimeOfUse:
 
                 return True
 
-            if not await self.coordinator.async_write_registers(new_values):
+            if not await self.runtime_data.coordinator.async_write_registers(new_values):
                 return False
 
             return True
@@ -256,9 +260,9 @@ class TimeOfUse:
             discrepancies: list[str] = []
 
             # Refresh the coordinator to read the registers back.
-            await self.coordinator.async_refresh_time_of_use_registers()
+            await self.runtime_data.coordinator.async_refresh_time_of_use_registers()
 
-            self.current = TimeOfUse.from_register_map()
+            self.current = TimeOfUse.from_register_map(self.runtime_data)
 
             requested_enabled = self.requested.enabled.serialize()
             current_enabled = self.current.enabled.serialize()

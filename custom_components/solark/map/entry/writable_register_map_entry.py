@@ -6,6 +6,7 @@ from .map_entry_data_type import SensorValueType
 from .register_values import RegisterValues
 
 if TYPE_CHECKING:
+    from ...data import SolArkData
     from ..entry.register_map_entry import RegisterMapEntry
 
 
@@ -22,10 +23,9 @@ class RegisterMapEntryWriter[TSensorValue: SensorValueType]:
     def _validate_new_value_same_as_sensor_type(
         self,
         new_value: TSensorValue,
+        current_value: TSensorValue,
     ) -> None:
         """Validate that the new value matches the current sensor value type."""
-        current_value = self.entry.require_sensor_value()
-
         if isinstance(current_value, bool):
             valid = isinstance(new_value, bool)
         elif isinstance(current_value, int):
@@ -55,14 +55,17 @@ class RegisterMapEntryWriter[TSensorValue: SensorValueType]:
                 f"register values, but {len(register_values)} were returned."
             )
 
-    def get_register_values(
+    def get_writable_register_values(
         self,
         new_value: TSensorValue,
-    ) -> RegisterValues[TSensorValue]:
+        runtime_data: SolArkData,
+    ) -> RegisterValues[RegisterMapEntry[TSensorValue]]:
         """Validate and encode a new sensor value for register writing."""
-        self._validate_new_value_same_as_sensor_type(new_value)
+        current_value = self.entry.require_sensor_value(runtime_data)
 
-        encoded_values = self.entry.encode_and_validate_sensor_value_to_register_values(new_value)
+        self._validate_new_value_same_as_sensor_type(new_value, current_value)
+
+        encoded_values = self.entry.encode_and_validate_sensor_value_to_register_values(new_value, runtime_data)
 
         self._validate_encoded_values_length(encoded_values)
 

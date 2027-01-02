@@ -16,6 +16,7 @@ import threading
 
 from pymodbus.exceptions import ConnectionException, ModbusException, ModbusIOException
 
+from .._dev._dev_options import DEV_WRITING_TO_REGISTERS_ALLOWED
 from ..config.config_connection_type import ConnectionType
 from ..const import MODBUS_MAX_READ_REGISTER_COUNT
 from ..helpers.set_bit_values import SetBitValues
@@ -56,6 +57,15 @@ class SolArkModbusClient:
         self._stopped = False
         self._enable_writing = enable_writing
 
+        # DEBUG ONLY
+        if not DEV_WRITING_TO_REGISTERS_ALLOWED and enable_writing:
+            self._enable_writing = False
+
+            _LOGGER.error(
+                "Modbus register writes are enabled in the config, but disabled in the code. "
+                "Set DEV_WRITING_TO_REGISTERS_ALLOWED to True to enable writing."
+            )
+
     # ---- Connection handling ----
     def _ensure_connected(self) -> None:
         """Ensure the Modbus client is connected.
@@ -95,7 +105,7 @@ class SolArkModbusClient:
     def _read_modbus_register_range(self, register_range: RegisterRange) -> bool:
         """Read and decode a specific range of holding registers."""
 
-        address: int = register_range.start.address
+        address: int = register_range.start_address
         register_count: int = register_range.register_count
 
         if register_count < 1 or register_count > MODBUS_MAX_READ_REGISTER_COUNT:
@@ -142,12 +152,12 @@ class SolArkModbusClient:
 
                 if isinstance(entry, StringEntry):
                     self._decode_register_map_string_entry(decoder, entry)
-                    if entry.sensor_value is None:
+                    if self._register_map.values.get(entry) is None:
                         _LOGGER.error("Failed to decode register %s with data type string: value is None", entry.address)
                         self._register_map.set_error()
                 elif isinstance(entry, RegisterNumericEntry):
                     self._decode_register_map_numeric_entry(decoder, entry)
-                    if entry.sensor_value is None:
+                    if self._register_map.values.get(entry) is None:
                         _LOGGER.error("Failed to decode register %s with data type %s: value is None", entry.address, entry.data_type)
                         self._register_map.set_error()
                 else:
@@ -163,7 +173,7 @@ class SolArkModbusClient:
     def _decode_register_map_string_entry(self, decoder: BinaryPayloadDecoder, entry: StringEntry) -> None:
         """Decode a single register map entry using the specified decoder, and store the value into the register entry."""
 
-        entry.sensor_value = decoder.decode_string(entry.register_length * 2).decode("ascii")
+        self._register_map.values.set(entry, decoder.decode_string(entry.register_length * 2).decode("ascii"))
 
     def _decode_register_map_numeric_entry(self, decoder: BinaryPayloadDecoder, entry: RegisterNumericEntry) -> None:
         """Decode a single register map entry using the specified decoder, and store the value into the register entry."""
@@ -184,7 +194,7 @@ class SolArkModbusClient:
         else:
             raise ModbusDecodeError(f"Failed to decode register {entry.address} having data type {entry.data_type})")
 
-        entry.sensor_value = int_value
+        self._register_map.values.set(entry, int_value)
 
     def _read_holding_registers(self, address: int, count: int) -> ModbusResponse:
         """Reads a block of holding registers from the inverter via Modbus.
@@ -220,8 +230,6 @@ class SolArkModbusClient:
         Catch and handle common exceptions by returning error.
         Should not return NONE, and bubbles up ONLY unexpected exceptions.
         """
-
-        self._enable_writing = False
 
         if not self._enable_writing:
             return ModbusResponseError(RuntimeError("Register writes are disabled in the Modbus client."))
@@ -281,6 +289,7 @@ class SolArkModbusClient:
 
         return self.write_register(address, new_value)
 
+    # TODO - eliminate if not used.
     def write_register(self, address: int, value: int) -> ModbusResponse:
         """Writes a single register to the inverter via Modbus.
 

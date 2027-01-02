@@ -10,7 +10,7 @@ type KeyValue = int | str | bool
 type RegisterValue = int
 
 # Generic type constraints
-type SensorValueType = int | float | str | bool
+type SensorValueType = int | float | str | bool | dt.datetime
 type NumericRegisterValueType = int | float | str
 type MappedSensorValueType = int | str | bool
 

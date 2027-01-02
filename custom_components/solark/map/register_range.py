@@ -1,21 +1,30 @@
 """Register range definition."""
 
 from dataclasses import dataclass
+from typing import Protocol
 
-from .entry.register_map_entry import RegisterMapEntry
+
+class RegisterRangeEntry(Protocol):
+    """Register entry properties required by a register range."""
+
+    @property
+    def address(self) -> int: ...
+
+    @property
+    def register_length(self) -> int: ...
 
 
 @dataclass(frozen=True)
 class RegisterRange:
     """Define a range of Modbus registers."""
 
-    start: RegisterMapEntry
-    finish: RegisterMapEntry
+    _start: RegisterRangeEntry
+    _finish: RegisterRangeEntry
 
     def __init__(
         self,
-        start: RegisterMapEntry,
-        finish: RegisterMapEntry | None = None,
+        start: RegisterRangeEntry,
+        finish: RegisterRangeEntry | None = None,
     ) -> None:
         """Initialize a range, defaulting finish to start."""
         finish = start if finish is None else finish
@@ -23,8 +32,18 @@ class RegisterRange:
         if finish.address < start.address:
             raise ValueError("finish cannot precede start")
 
-        object.__setattr__(self, "start", start)
-        object.__setattr__(self, "finish", finish)
+        object.__setattr__(self, "_start", start)
+        object.__setattr__(self, "_finish", finish)
+
+    @property
+    def start(self) -> RegisterRangeEntry:
+        """Return the starting register map entry."""
+        return self._start
+
+    @property
+    def finish(self) -> RegisterRangeEntry:
+        """Return the finishing register map entry."""
+        return self._finish
 
     @property
     def start_address(self) -> int:

@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from ...data import SolArkData
 from ...maps.solark_register_map import SolArkRegisterMap
 from ...maps.solark_sensor_map import SolArkSensorMap
 from ..helpers.require import require_bool
@@ -73,23 +74,22 @@ class TimeOfUse_Enabled:
         )
 
     @classmethod
-    def from_register_map(cls) -> TimeOfUse_Enabled:
+    def from_register_map(cls, runtime_data: SolArkData) -> TimeOfUse_Enabled:
         """Construct enablement settings from the current sensor map."""
         return cls(
-            enabled=require_bool("enabled", SolArkSensorMap.TIMEOFUSE_ENABLED.sensor_value),
-            monday_enabled=require_bool("monday_enabled", SolArkSensorMap.TIMEOFUSE_ENABLED_MONDAY.sensor_value),
-            tuesday_enabled=require_bool("tuesday_enabled", SolArkSensorMap.TIMEOFUSE_ENABLED_TUESDAY.sensor_value),
-            wednesday_enabled=require_bool("wednesday_enabled", SolArkSensorMap.TIMEOFUSE_ENABLED_WEDNESDAY.sensor_value),
-            thursday_enabled=require_bool("thursday_enabled", SolArkSensorMap.TIMEOFUSE_ENABLED_THURSDAY.sensor_value),
-            friday_enabled=require_bool("friday_enabled", SolArkSensorMap.TIMEOFUSE_ENABLED_FRIDAY.sensor_value),
-            saturday_enabled=require_bool("saturday_enabled", SolArkSensorMap.TIMEOFUSE_ENABLED_SATURDAY.sensor_value),
-            sunday_enabled=require_bool("sunday_enabled", SolArkSensorMap.TIMEOFUSE_ENABLED_SUNDAY.sensor_value),
+            enabled=require_bool("enabled", runtime_data.get_map_value(SolArkSensorMap.TIMEOFUSE_ENABLED)),
+            monday_enabled=require_bool("monday_enabled", runtime_data.get_map_value(SolArkSensorMap.TIMEOFUSE_ENABLED_MONDAY)),
+            tuesday_enabled=require_bool("tuesday_enabled", runtime_data.get_map_value(SolArkSensorMap.TIMEOFUSE_ENABLED_TUESDAY)),
+            wednesday_enabled=require_bool("wednesday_enabled", runtime_data.get_map_value(SolArkSensorMap.TIMEOFUSE_ENABLED_WEDNESDAY)),
+            thursday_enabled=require_bool("thursday_enabled", runtime_data.get_map_value(SolArkSensorMap.TIMEOFUSE_ENABLED_THURSDAY)),
+            friday_enabled=require_bool("friday_enabled", runtime_data.get_map_value(SolArkSensorMap.TIMEOFUSE_ENABLED_FRIDAY)),
+            saturday_enabled=require_bool("saturday_enabled", runtime_data.get_map_value(SolArkSensorMap.TIMEOFUSE_ENABLED_SATURDAY)),
+            sunday_enabled=require_bool("sunday_enabled", runtime_data.get_map_value(SolArkSensorMap.TIMEOFUSE_ENABLED_SUNDAY)),
         )
 
-    @property
-    def register_value(self) -> int:
+    def register_value(self, runtime_data: SolArkData) -> int:
         """Return the combined enablement register value."""
-        current_value = SolArkRegisterMap.TIMEOFUSE_ENABLED_RAW.sensor_value
+        current_value = runtime_data.get_map_value(SolArkRegisterMap.TIMEOFUSE_ENABLED_RAW)
 
         if not isinstance(current_value, int):
             raise ValueError("Current Time of Use enablement register value is unavailable.")  # noqa: TRY004

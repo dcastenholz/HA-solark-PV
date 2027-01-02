@@ -6,22 +6,28 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
-from ...coordinator.coordinator import SolArkCoordinator
+from ...data import SolArkData
 from ..time_of_use.time_of_use import TimeOfUse
 from ..time_of_use.time_of_use_storage import TimeOfUseStorage
 
 
-def _get_coordinator(
-    hass: HomeAssistant,
-    entry_id: str,
-) -> SolArkCoordinator:
-    """Get the coordinator for a config entry."""
+def _get_runtime_data(hass: HomeAssistant, msg: dict[str, object]) -> SolArkData:
+    """Get the runtime_data from the coordinator for a config entry."""
+
+    msg_id = msg["id"]
+    assert isinstance(msg_id, int)
+
+    entry_id: str = require_entry_id(msg)
+
     entry = hass.config_entries.async_get_entry(entry_id)
 
     if entry is None:
         raise HomeAssistantError(f"Config entry '{entry_id}' was not found.")
 
-    return entry.runtime_data.coordinator
+    if not isinstance(entry.runtime_data, SolArkData):
+        raise HomeAssistantError("Invalid runtime_data.")
+
+    return entry.runtime_data
 
 
 def require_entry_id(msg: dict[str, object]) -> str:
@@ -92,7 +98,8 @@ async def websocket_get_current_time_of_use(
     assert isinstance(msg_id, int)
 
     try:
-        time_of_use = TimeOfUse.from_register_map()
+        runtime_data = _get_runtime_data(hass, msg)
+        time_of_use = TimeOfUse.from_register_map(runtime_data)
 
         connection.send_result(msg_id, time_of_use.serialize())
 
@@ -123,10 +130,10 @@ async def websocket_save_time_of_use(
     assert isinstance(msg_id, int)
 
     try:
-        coordinator = _get_coordinator(hass, require_entry_id(msg))
-        time_of_use = TimeOfUse.deserialize(require_time_of_use_data(msg))
+        runtime_data = _get_runtime_data(hass, msg)
+        time_of_use = TimeOfUse.deserialize(runtime_data, require_time_of_use_data(msg))
 
-        await time_of_use.write_to_registers(coordinator)
+        await time_of_use.write_to_registers(runtime_data)
 
         connection.send_result(msg_id)
 
@@ -189,10 +196,11 @@ async def websocket_store_time_of_use(
     assert isinstance(msg_id, int)
 
     try:
+        runtime_data = _get_runtime_data(hass, msg)
         storage = TimeOfUseStorage(hass, require_entry_id(msg))
         name = require_name(msg)
         description = require_description(msg)
-        time_of_use = TimeOfUse.deserialize(require_time_of_use_data(msg))
+        time_of_use = TimeOfUse.deserialize(runtime_data, require_time_of_use_data(msg))
 
         await storage.async_store(name, description, time_of_use)
 
@@ -225,10 +233,11 @@ async def websocket_load_time_of_use(
     assert isinstance(msg_id, int)
 
     try:
+        runtime_data = _get_runtime_data(hass, msg)
         storage = TimeOfUseStorage(hass, require_entry_id(msg))
         name = require_name(msg)
 
-        time_of_use = await storage.async_load(name)
+        time_of_use = await storage.async_load(runtime_data, name)
 
         connection.send_result(msg_id, time_of_use.serialize())
 

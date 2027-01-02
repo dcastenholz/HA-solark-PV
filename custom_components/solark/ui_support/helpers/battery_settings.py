@@ -1,9 +1,12 @@
 """Battery settings data model."""
 
 from dataclasses import dataclass
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 from .require import require_float, require_int
+
+if TYPE_CHECKING:
+    from ...data import SolArkData
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,17 +57,17 @@ class BatterySettings:
             raise ValueError("Maximum battery discharge current cannot be negative.")
 
     @classmethod
-    def from_register_map(cls) -> Self:
+    def from_register_map(cls, runtime_data: SolArkData) -> Self:
         """Construct BatterySettings from current sensor and register values."""
         from ...maps.solark_register_map import SolArkRegisterMap  # noqa: PLC0415
         from ...maps.solark_sensor_map import SolArkSensorMap  # noqa: PLC0415
 
         return cls(
-            battery_measurement_mode=require_int("battery_measurement_mode", SolArkSensorMap.BATT_MEASURE_MODE.sensor_value),
-            max_charge_current=require_int("max_charge_current", SolArkRegisterMap.BATT_MAX_CHARGE_C.sensor_value),
-            max_discharge_current=require_int("max_discharge_current", SolArkRegisterMap.BATT_MAX_DISCHARGE_C.sensor_value),
-            battery_low_soc=require_int("battery_low_soc", SolArkRegisterMap.BATT_LOW_SOC.sensor_value),
-            battery_low_voltage=require_float("battery_low_voltage", SolArkRegisterMap.BATT_LOW_V.sensor_value),
+            battery_measurement_mode=require_int("battery_measurement_mode", runtime_data.get_map_value(SolArkSensorMap.BATT_MEASURE_MODE)),
+            max_charge_current=require_int("max_charge_current", runtime_data.get_map_value(SolArkRegisterMap.BATT_MAX_CHARGE_C)),
+            max_discharge_current=require_int("max_discharge_current", runtime_data.get_map_value(SolArkRegisterMap.BATT_MAX_DISCHARGE_C)),
+            battery_low_soc=require_int("battery_low_soc", runtime_data.get_map_value(SolArkRegisterMap.BATT_LOW_SOC)),
+            battery_low_voltage=require_float("battery_low_voltage", runtime_data.get_map_value(SolArkRegisterMap.BATT_LOW_V)),
         )
 
     def serialize(self) -> dict[str, int]:

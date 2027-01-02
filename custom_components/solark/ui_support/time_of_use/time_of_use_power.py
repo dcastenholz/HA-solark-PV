@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Self
 
 from ..helpers.battery_settings import BatterySettings
 from ..helpers.require import require_int
+from .time_of_use_charge_sell import TimeOfUse_Charge_Sell
 
 if TYPE_CHECKING:
     from .time_of_use_period import TimeOfUse_Period
@@ -43,15 +44,25 @@ class TimeOfUse_Power:
 
     def validate(self) -> None:
         """Validate the power against the battery specifications."""
-        if not (
-            0
-            <= self.value
-            <= max(
-                self.battery_settings.max_charge_power,
-                self.battery_settings.max_sell_power,
-            )
-        ):
-            raise ValueError("Power exceeds the maximum permitted power.")
+        assert self.parent is not None, "Time of Use power has no parent period."
+
+        charge_sell = self.parent.charge_sell
+
+        if charge_sell == TimeOfUse_Charge_Sell.CHARGE_SELL_NONE:
+            # TODO - Needs real value
+            max_power = 8000
+            power_type = "Power"
+        elif charge_sell == TimeOfUse_Charge_Sell.CHARGE_SELL_CHARGE:
+            max_power = self.battery_settings.max_charge_power
+            power_type = "Charging power"
+        elif charge_sell == TimeOfUse_Charge_Sell.CHARGE_SELL_SELL:
+            max_power = self.battery_settings.max_sell_power
+            power_type = "Selling power"
+        else:
+            raise ValueError(f"Unsupported charge/sell mode: {charge_sell}.")
+
+        if not 0 <= self.value <= max_power:
+            raise ValueError(f"{power_type} must be between 0 and {max_power} W.")
 
     def __int__(self) -> int:
         """Return the power value in watts."""

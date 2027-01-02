@@ -1,20 +1,23 @@
 """Provides a container for encoded register values."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
-
-from .map_entry_data_type import SensorValueType
-
-if TYPE_CHECKING:
-    from .register_map_entry import RegisterMapEntry
+from typing import Protocol
 
 
-# TODO - Make this singular. Registers 297-310 are the only multi-register values that are read-write.
+class RegisterMapEntryProtocol(Protocol):
+    """Describe the attributes required from a register map entry."""
+
+    key: str
+    address: int
+
+
 @dataclass(slots=True)
-class RegisterValues[TSensorValue: SensorValueType]:
+class RegisterValues[TEntry: RegisterMapEntryProtocol]:
     """Store encoded register values associated with a register map entry."""
 
-    entry: RegisterMapEntry[TSensorValue]
+    entry: TEntry
     values: list[int]
 
     @property
